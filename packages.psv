@@ -1,10 +1,14 @@
-# ID          | MODULE   | MACOS_SPEC                        | LINUX_SPEC            | CHECK          | DESCRIPTION
-hack-font     | zsh      | cask:font-hack-nerd-font          | pacman:ttf-hack-nerd  | font:Hack      | Hack Nerd Font for terminal and prompt glyphs
-ghostty       | ghostty  | brew:ghostty                      | skip                  | cmd:ghostty    | Fast native GPU terminal emulator
-vscode        | vscode   | cask:visual-studio-code           | pacman:code           | cmd:code       | Visual Studio Code editor
-aerospace     | macos    | cask:nikitabobko/tap/aerospace    | skip                  | cmd:aerospace  | macOS tiling window manager
-borders       | macos    | brew:FelixKratz/formulae/borders  | skip                  | cmd:borders    | macOS window border daemon
-karabiner     | macos    | cask:karabiner-elements           | skip                  | receipt        | macOS keyboard remapper
-rbw           | core     | brew:rbw                          | pacman:rbw            | cmd:rbw        | Unofficial Bitwarden CLI client in Rust
-visidata      | core     | uv:visidata                       | uv:visidata           | cmd:vd         | Terminal tabular data explorer
-btop          | core     | brew:btop                         | pacman:btop           | cmd:btop       | Resource monitor
+# ID           | MODULE   | MACOS_SPEC                        | LINUX_SPEC            | CHECK          | DESCRIPTION
+hack-font      | zsh      | cask:font-hack-nerd-font          | pacman:ttf-hack-nerd  | font:Hack      | Hack Nerd Font for terminal and prompt glyphs
+ghostty        | ghostty  | brew:ghostty                      | skip                  | cmd:ghostty    | Fast native GPU terminal emulator
+vscode         | vscode   | cask:visual-studio-code           | pacman:code           | cmd:code       | Visual Studio Code editor
+aerospace      | macos    | cask:nikitabobko/tap/aerospace    | skip                  | cmd:aerospace  | macOS tiling window manager
+borders        | macos    | brew:FelixKratz/formulae/borders  | skip                  | cmd:borders    | macOS window border daemon
+karabiner      | macos    | cask:karabiner-elements           | skip                  | receipt        | macOS keyboard remapper
+rbw            | core     | brew:rbw                          | pacman:rbw            | cmd:rbw        | Unofficial Bitwarden CLI client in Rust
+visidata       | core     | uv:visidata                       | uv:visidata           | cmd:vd         | Terminal tabular data explorer
+btop           | core     | brew:btop                         | pacman:btop           | cmd:btop       | Resource monitor
+colima         | sandbox  | brew:colima                       | skip                  | cmd:colima     | Container runtime VM for macOS
+docker         | sandbox  | brew:docker                       | pacman:docker         | cmd:docker     | Docker CLI client
+docker-compose | sandbox  | brew:docker-compose               | pacman:docker-compose | cmd:docker-compose | Docker Compose plugin/CLI
+docker-buildx  | sandbox  | brew:docker-buildx                | skip                  | receipt        | Docker Buildx plugin

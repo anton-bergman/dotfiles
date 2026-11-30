@@ -1,0 +1,114 @@
+FROM node:22-trixie-slim
+ENV DEBIAN_FRONTEND=noninteractive
+
+# Core CLI, Python data stack, Neovim, and GitHub CLI
+RUN apt-get update \
+	&& apt-get install -y --no-install-recommends \
+	build-essential \
+	make \
+	file \
+	ca-certificates \
+	curl \
+	git \
+	htop \
+	procps \
+	jq \
+	less \
+	ripgrep \
+	unzip \
+	wget \
+	xz-utils \
+	python3 \
+	python3-pip \
+	python3-venv \
+	python3-numpy \
+	python3-pandas \
+	python3-pydantic \
+	python3-pytest \
+	python3-matplotlib \
+	python3-build \
+	python3-wheel \
+	sqlite3 \
+	shellcheck \
+	neovim \
+	gnupg \
+	&& mkdir -p -m 755 /etc/apt/keyrings \
+	&& curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg -o /etc/apt/keyrings/githubcli-archive-keyring.gpg \
+	&& chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg \
+	&& echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" > /etc/apt/sources.list.d/github-cli.list \
+	&& apt-get update \
+	&& apt-get install -y --no-install-recommends gh \
+	&& rm -rf /var/lib/apt/lists/*
+
+# AWS CLI v2 (supports aarch64 and x86_64)
+RUN ARCH="$(uname -m)" \
+	&& curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-${ARCH}.zip" -o /tmp/awscliv2.zip \
+	&& unzip -q /tmp/awscliv2.zip -d /tmp \
+	&& /tmp/aws/install \
+	&& rm -rf /tmp/aws /tmp/awscliv2.zip
+
+# Python tooling (uv, poetry, ruff, black)
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /usr/local/bin/
+RUN UV_TOOL_DIR=/opt/uv/tools UV_TOOL_BIN_DIR=/usr/local/bin uv tool install poetry \
+	&& UV_TOOL_DIR=/opt/uv/tools UV_TOOL_BIN_DIR=/usr/local/bin uv tool install ruff \
+	&& UV_TOOL_DIR=/opt/uv/tools UV_TOOL_BIN_DIR=/usr/local/bin uv tool install black
+
+# Node global tools (prettier, stylua, pi)
+RUN npm install -g prettier @johnnymorganz/stylua-bin @earendil-works/pi-coding-agent \
+	&& npm cache clean --force
+
+# Rename UID 1000 user 'node' -> 'anton' with HOME=/Users/anton to match macOS paths
+RUN mkdir -p /Users \
+	&& usermod -l anton -d /Users/anton -m node \
+	&& groupmod -n anton node \
+	&& mkdir -p /Users/anton/.local/bin /Users/anton/.cache /Users/anton/.pi/agent /Users/anton/.config/opencode /Users/anton/.aws \
+	&& chown -R anton:anton /Users/anton
+
+# Tiny mise shim so pi's npmCommand ("mise exec node@lts -- npm") works inside container
+RUN printf '%s\n' \
+	'#!/bin/sh' \
+	'if [ "${1:-}" = "exec" ]; then' \
+	'  shift' \
+	'  while [ $# -gt 0 ] && [ "$1" != "--" ]; do shift; done' \
+	'  [ "${1:-}" = "--" ] && shift' \
+	'  exec "$@"' \
+	'fi' \
+	'exec "$@"' > /usr/local/bin/mise \
+	&& chmod +x /usr/local/bin/mise
+
+# Install OpenCode as anton
+USER anton
+ENV HOME=/Users/anton \
+	NPM_CONFIG_PREFIX=/Users/anton/.local \
+	UV_TOOL_BIN_DIR=/Users/anton/.local/bin \
+	PATH="/Users/anton/.local/bin:/Users/anton/.opencode/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+
+RUN curl -fsSL https://opencode.ai/v2/install | bash
+
+# Pre-install npm packages declared in pi/settings.json
+RUN pi install npm:@gotgenes/pi-permission-system || true \
+	&& pi install npm:pi-web-access || true
+
+# Placeholder credentials & proxy environment (real secrets live only in gateway)
+ENV SELLPY_AI_GATEWAY_KEY=placeholder \
+	GOOGLE_GENAI_API_KEY=placeholder \
+	GH_TOKEN=placeholder \
+	AWS_ACCESS_KEY_ID=profile:default \
+	AWS_SECRET_ACCESS_KEY=placeholder \
+	AWS_SESSION_TOKEN=placeholder \
+	AWS_DEFAULT_REGION=eu-north-1 \
+	HTTP_PROXY=http://127.0.0.1:8080 \
+	HTTPS_PROXY=http://127.0.0.1:8080 \
+	NO_PROXY=127.0.0.1,localhost,host.docker.internal \
+	NODE_EXTRA_CA_CERTS=/tmp/sandbox-ca-bundle.crt \
+	REQUESTS_CA_BUNDLE=/tmp/sandbox-ca-bundle.crt \
+	SSL_CERT_FILE=/tmp/sandbox-ca-bundle.crt \
+	AWS_CA_BUNDLE=/tmp/sandbox-ca-bundle.crt \
+	CURL_CA_BUNDLE=/tmp/sandbox-ca-bundle.crt \
+	GIT_SSL_CAINFO=/tmp/sandbox-ca-bundle.crt
+
+COPY --chown=anton:anton entrypoint.sh /usr/local/bin/sandbox-entrypoint.sh
+RUN chmod +x /usr/local/bin/sandbox-entrypoint.sh
+
+ENTRYPOINT ["/usr/local/bin/sandbox-entrypoint.sh"]
+CMD ["sleep", "infinity"]

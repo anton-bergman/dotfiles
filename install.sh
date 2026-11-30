@@ -17,6 +17,7 @@ MODULES=(
 	tmux
 	nvim
 	ghostty
+	lazygit
 	fnox
 	pi
 	claude
@@ -25,6 +26,7 @@ MODULES=(
 	macos
 	wallpapers
 	python-lab
+	sandbox
 )
 
 DEFAULT_ACTIVE_MODULES=(
@@ -32,6 +34,7 @@ DEFAULT_ACTIVE_MODULES=(
 	tmux
 	nvim
 	ghostty
+	lazygit
 	fnox
 	pi
 	claude
@@ -78,6 +81,7 @@ get_module_description() {
 	tmux) echo "Terminal multiplexer, TPM plugins & safe copy daemon" ;;
 	nvim) echo "Neovim editor, LSPs & configuration" ;;
 	ghostty) echo "GPU terminal emulator & configuration" ;;
+	lazygit) echo "Terminal UI for git & delta diff renderer configuration" ;;
 	fnox) echo "Secret injection & credential daemon" ;;
 	pi) echo "Pi coding agent, local packages & MCP manifests" ;;
 	claude) echo "Claude Code assistant, guidelines & MCP manifests" ;;
@@ -86,6 +90,7 @@ get_module_description() {
 	macos) echo "AeroSpace window manager, JankyBorders & Karabiner" ;;
 	python-lab) echo "Persistent data analytics environment (~/.virtualenvs/lab)" ;;
 	wallpapers) echo "Desktop wallpaper downloader" ;;
+	sandbox) echo "Isolated Docker + mitmproxy sandbox for AI coding agents" ;;
 	*) echo "" ;;
 	esac
 }

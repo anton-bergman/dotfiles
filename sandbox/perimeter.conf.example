@@ -1,0 +1,4 @@
+# Host directories mounted into the sandbox at identical paths.
+# Format: <host_path>:<ro|rw>
+~/dev:rw
+~/playground:rw

@@ -1,0 +1,325 @@
+#!/bin/bash
+set -euo pipefail
+
+DOTFILES_DIR="${DOTFILES_DIR:-$HOME/dotfiles}"
+SANDBOX_DIR="$DOTFILES_DIR/sandbox"
+SANDBOX_CONFIG_DIR="$HOME/.config/sandbox"
+PERIMETER_CONF="$SANDBOX_CONFIG_DIR/perimeter.conf"
+PERIMETER_COMPOSE="$SANDBOX_CONFIG_DIR/compose.perimeter.yaml"
+AWS_CREDS_FILE="$SANDBOX_CONFIG_DIR/aws_creds.json"
+CONTAINER_NAME="sandbox-agent"
+
+COLIMA_CPU="${SANDBOX_COLIMA_CPU:-4}"
+COLIMA_MEMORY="${SANDBOX_COLIMA_MEMORY:-8}"
+COLIMA_DISK="${SANDBOX_COLIMA_DISK:-60}"
+
+mkdir -p "$SANDBOX_CONFIG_DIR"
+: >"$SANDBOX_CONFIG_DIR/empty"
+if [ ! -f "$AWS_CREDS_FILE" ]; then
+	printf '{}\n' >"$AWS_CREDS_FILE"
+	chmod 600 "$AWS_CREDS_FILE"
+fi
+
+compose_cmd() {
+	local args=(-f "$SANDBOX_DIR/compose.yaml")
+	if [ -f "$PERIMETER_COMPOSE" ]; then
+		args+=(-f "$PERIMETER_COMPOSE")
+	fi
+	docker compose "${args[@]}" "$@"
+}
+
+ensure_colima() {
+	if [ "$(uname -s)" != "Darwin" ]; then
+		return 0
+	fi
+	if ! command -v colima >/dev/null 2>&1; then
+		echo "Error: colima is not installed. Run './install.sh sandbox' first." >&2
+		exit 1
+	fi
+	if ! colima status >/dev/null 2>&1; then
+		echo "Starting Colima (${COLIMA_CPU} CPU, ${COLIMA_MEMORY}GB RAM, ${COLIMA_DISK}GB disk, vz + virtiofs)..."
+		colima start \
+			--vm-type vz \
+			--mount-type virtiofs \
+			--cpu "$COLIMA_CPU" \
+			--memory "$COLIMA_MEMORY" \
+			--disk "$COLIMA_DISK"
+	fi
+}
+
+generate_perimeter_compose() {
+	if [ ! -f "$PERIMETER_CONF" ]; then
+		cp "$SANDBOX_DIR/perimeter.conf.example" "$PERIMETER_CONF"
+	fi
+
+	python3 - "$PERIMETER_CONF" "$PERIMETER_COMPOSE" <<'PYEOF'
+import os
+import sys
+
+conf_path, out_path = sys.argv[1], sys.argv[2]
+volumes = []
+
+with open(conf_path, encoding="utf-8") as f:
+    for raw in f:
+        line = raw.split("#", 1)[0].strip()
+        if not line:
+            continue
+        if ":" in line:
+            path_part, mode = line.rsplit(":", 1)
+            mode = mode.strip()
+            if mode not in ("ro", "rw"):
+                mode = "rw"
+        else:
+            path_part, mode = line, "rw"
+
+        host_path = os.path.abspath(os.path.expanduser(path_part.strip()))
+        if not os.path.exists(host_path):
+            print(f"Warning: perimeter path does not exist, skipping: {host_path}", file=sys.stderr)
+            continue
+        volumes.append(f"      - {host_path}:{host_path}:{mode}")
+
+with open(out_path, "w", encoding="utf-8") as f:
+    f.write("services:\n  sandbox:\n")
+    if volumes:
+        f.write("    volumes:\n")
+        for v in volumes:
+            f.write(v + "\n")
+    else:
+        f.write("    volumes: []\n")
+PYEOF
+}
+
+refresh_aws_profiles() {
+	if [ $# -eq 0 ]; then
+		return 0
+	fi
+	if ! command -v aws >/dev/null 2>&1; then
+		echo "Warning: aws CLI not found on host; skipping AWS credential export." >&2
+		return 0
+	fi
+
+	for profile in "$@"; do
+		local raw_json
+		if ! raw_json=$(aws configure export-credentials --profile "$profile" --format process 2>/dev/null); then
+			echo "Warning: could not export AWS credentials for profile '$profile' (try: aws sso login --profile $profile)" >&2
+			continue
+		fi
+		python3 - "$AWS_CREDS_FILE" "$profile" "$raw_json" <<'PYEOF'
+import json
+import os
+import sys
+
+creds_file, profile, raw = sys.argv[1], sys.argv[2], sys.argv[3]
+data = {}
+if os.path.exists(creds_file):
+    try:
+        with open(creds_file, encoding="utf-8") as f:
+            data = json.load(f)
+    except Exception:
+        data = {}
+
+parsed = json.loads(raw)
+data[profile] = {
+    "AccessKeyId": parsed["AccessKeyId"],
+    "SecretAccessKey": parsed["SecretAccessKey"],
+    "SessionToken": parsed.get("SessionToken", ""),
+}
+
+tmp = creds_file + ".tmp"
+with open(tmp, "w", encoding="utf-8") as f:
+    json.dump(data, f, indent=2)
+os.chmod(tmp, 0o600)
+os.replace(tmp, creds_file)
+PYEOF
+		echo "AWS credentials refreshed for profile '$profile'."
+	done
+}
+
+resolve_host_secrets() {
+	if [ -z "${SELLPY_AI_GATEWAY_KEY:-}" ] || [ -z "${GOOGLE_GENAI_API_KEY:-}" ]; then
+		if command -v rbw >/dev/null 2>&1 && ! rbw unlocked >/dev/null 2>&1; then
+			if [ -t 0 ]; then
+				echo "Unlocking Bitwarden (rbw) to fetch API keys..."
+				rbw unlock || true
+			fi
+		fi
+	fi
+
+	if command -v fnox >/dev/null 2>&1; then
+		SELLPY_AI_GATEWAY_KEY="${SELLPY_AI_GATEWAY_KEY:-$(fnox get SELLPY_AI_GATEWAY_KEY 2>/dev/null || true)}"
+		GOOGLE_GENAI_API_KEY="${GOOGLE_GENAI_API_KEY:-$(fnox get GOOGLE_GENAI_API_KEY 2>/dev/null || true)}"
+	fi
+
+	if [ -z "${SELLPY_AI_GATEWAY_KEY:-}" ]; then
+		echo "Warning: SELLPY_AI_GATEWAY_KEY is empty (unlock rbw / check fnox)." >&2
+	fi
+	if [ -z "${GOOGLE_GENAI_API_KEY:-}" ]; then
+		echo "Warning: GOOGLE_GENAI_API_KEY is empty (unlock rbw / check fnox)." >&2
+	fi
+
+	if command -v gh >/dev/null 2>&1; then
+		GH_TOKEN="${GH_TOKEN:-$(gh auth token 2>/dev/null || true)}"
+	fi
+	if [ -z "${GH_TOKEN:-}" ]; then
+		echo "Warning: GH_TOKEN is empty (run 'gh auth login' on host for GitHub read access)." >&2
+	fi
+
+	export SELLPY_AI_GATEWAY_KEY GOOGLE_GENAI_API_KEY GH_TOKEN
+	export SANDBOX_AWS_CREDS_FILE="$AWS_CREDS_FILE"
+}
+
+resolve_workdir() {
+	python3 - "$PERIMETER_CONF" "$HOME/dotfiles" "$PWD" <<'PYEOF'
+import os
+import sys
+
+conf_path, dotfiles_dir, cwd = sys.argv[1], os.path.realpath(sys.argv[2]), os.path.realpath(sys.argv[3])
+roots = [dotfiles_dir]
+
+if os.path.exists(conf_path):
+    with open(conf_path, encoding="utf-8") as f:
+        for raw in f:
+            line = raw.split("#", 1)[0].strip()
+            if not line:
+                continue
+            path_part = line.rsplit(":", 1)[0] if ":" in line else line
+            roots.append(os.path.realpath(os.path.expanduser(path_part.strip())))
+
+for root in roots:
+    if cwd == root or cwd.startswith(root + os.sep):
+        print(cwd)
+        sys.exit(0)
+PYEOF
+}
+
+exec_in_sandbox() {
+	local target_cmd="$1"
+	shift
+	local aws_profile=""
+	local cmd_args=()
+
+	while [ $# -gt 0 ]; do
+		case "$1" in
+		--aws)
+			aws_profile="${2:?--aws requires a profile name}"
+			shift 2
+			;;
+		*)
+			cmd_args+=("$1")
+			shift
+			;;
+		esac
+	done
+
+	local docker_args=(-it)
+	local workdir
+	workdir="$(resolve_workdir || true)"
+	if [ -n "$workdir" ]; then
+		docker_args+=(-w "$workdir")
+	fi
+	if [ -n "$aws_profile" ]; then
+		docker_args+=(-e "AWS_ACCESS_KEY_ID=profile:$aws_profile")
+	fi
+
+	if [ ${#cmd_args[@]} -gt 0 ]; then
+		exec docker exec "${docker_args[@]}" "$CONTAINER_NAME" "$target_cmd" "${cmd_args[@]}"
+	else
+		exec docker exec "${docker_args[@]}" "$CONTAINER_NAME" "$target_cmd"
+	fi
+}
+
+usage() {
+	cat <<'EOF'
+Usage: sandbox <command> [options]
+
+Commands:
+  up [--aws-profile <name>...]   Start Colima (if needed), gateway, and sandbox
+  down                           Stop gateway and sandbox containers
+  rebuild                        Rebuild images and recreate containers
+  status                         Show Colima and container status
+  logs [service]                 Tail container logs (gateway | sandbox)
+  aws-refresh <profile...>       Refresh AWS STS credentials in gateway live
+  pi [--aws <profile>] [args]    Run pi inside the sandbox (auto-matches $PWD)
+  opencode [--aws <p>] [args]    Run opencode inside the sandbox (auto-matches $PWD)
+  shell [--aws <profile>]        Open an interactive bash shell in the sandbox
+EOF
+}
+
+main() {
+	local subcmd="${1:-}"
+	if [ -z "$subcmd" ] || [ "$subcmd" = "-h" ] || [ "$subcmd" = "--help" ]; then
+		usage
+		exit 0
+	fi
+	shift
+
+	case "$subcmd" in
+	up)
+		local aws_profiles=()
+		while [ $# -gt 0 ]; do
+			case "$1" in
+			--aws-profile)
+				aws_profiles+=("${2:?--aws-profile requires a profile name}")
+				shift 2
+				;;
+			*)
+				echo "Unknown option for 'up': $1" >&2
+				exit 1
+				;;
+			esac
+		done
+		ensure_colima
+		generate_perimeter_compose
+		resolve_host_secrets
+		if [ ${#aws_profiles[@]} -gt 0 ]; then
+			refresh_aws_profiles "${aws_profiles[@]}"
+		fi
+		DOCKER_CLI_HINTS=false compose_cmd up -d
+		;;
+	down)
+		DOCKER_CLI_HINTS=false compose_cmd down
+		;;
+	rebuild)
+		ensure_colima
+		generate_perimeter_compose
+		resolve_host_secrets
+		DOCKER_CLI_HINTS=false compose_cmd up -d --build --force-recreate
+		;;
+	status)
+		if [ "$(uname -s)" = "Darwin" ] && command -v colima >/dev/null 2>&1; then
+			colima status || true
+		fi
+		compose_cmd ps
+		;;
+	logs)
+		if [ -n "${1:-}" ]; then
+			compose_cmd logs -f "$1"
+		else
+			compose_cmd logs -f
+		fi
+		;;
+	aws-refresh)
+		if [ $# -eq 0 ]; then
+			echo "Usage: sandbox aws-refresh <profile> [profile2...]" >&2
+			exit 1
+		fi
+		refresh_aws_profiles "$@"
+		;;
+	pi)
+		exec_in_sandbox pi "$@"
+		;;
+	opencode)
+		exec_in_sandbox opencode "$@"
+		;;
+	shell)
+		exec_in_sandbox bash "$@"
+		;;
+	*)
+		echo "Unknown command: $subcmd" >&2
+		usage
+		exit 1
+		;;
+	esac
+}
+
+main "$@"

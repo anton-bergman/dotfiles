@@ -1,0 +1,24 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/jesseduffield/lazygit/master/schema/config.json
+promptToReturnFromSubprocess: false
+gui:
+  nerdFontsVersion: "3"
+  showFileIcons: true
+  scrollHeight: 2
+  scrollPastBottom: true
+  sidePanelWidth: 0.33
+
+git:
+  diffRenderers:
+    - name: delta (inline)
+      command: delta --dark --paging=never --side-by-side=false
+    - name: delta (side-by-side)
+      command: delta --dark --paging=never --side-by-side=true
+  commit:
+    autoWrapCommitMessage: true
+    autoWrapWidth: 72
+  autoFetch: true
+  autoRefresh: true
+  branchLogCmd: "git log --graph --color=always --abbrev-commit --decorate --date=relative --pretty=medium {{branchName}} --"
+
+os:
+  editPreset: "nvim"
