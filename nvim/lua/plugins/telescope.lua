@@ -20,36 +20,29 @@ return {
 
 		-- Shared arguments for ripgrep (Single Source of Truth for search scope)
 		-- Includes dotfiles (.github/, configs), follows symlinks (-L), and includes *.local files,
-		-- while strictly excluding caches, virtualenvs, dependencies, and git history.
-		local rg_base_args = {
-			"--hidden",
-			"-L",
-			"--no-ignore-vcs",
-			"-g",
-			"!.git/*",
-			"-g",
-			"!.worktrees/*",
-			"-g",
-			"!node_modules/*",
-			"-g",
-			"!.venv*",
-			"-g",
-			"!venv*",
-			"-g",
-			"!dist/*",
-			"-g",
-			"!build/*",
-			"-g",
-			"!__pycache__/*",
-			"-g",
-			"!.pytest_cache/*",
-			"-g",
-			"!.ruff_cache/*",
-			"-g",
-			"!.mypy_cache/*",
-			"-g",
-			"!.DS_Store",
+		-- while strictly excluding caches, virtualenvs, dependencies, and git history anywhere in the tree.
+		local ignore_globs = {
+			".git",
+			".worktrees",
+			"node_modules",
+			".cache",
+			".venv*",
+			"venv*",
+			"dist",
+			"build",
+			"__pycache__",
+			".pytest_cache",
+			".ruff_cache",
+			".mypy_cache",
+			".DS_Store",
+			"zsh/plugins",
 		}
+
+		local rg_base_args = { "--hidden", "-L", "--no-ignore-vcs" }
+		for _, pattern in ipairs(ignore_globs) do
+			table.insert(rg_base_args, "-g")
+			table.insert(rg_base_args, "!" .. pattern)
+		end
 
 		-- Keymap: Find files in current project (symmetric with live_grep)
 		vim.keymap.set("n", "<leader>ff", function()
@@ -74,6 +67,7 @@ return {
 					".pytest_cache/",
 					".ruff_cache/",
 					".mypy_cache/",
+					"%.cache/",
 					"%.egg%-info/",
 					"%.pyc$",
 					"%.pyo$",
