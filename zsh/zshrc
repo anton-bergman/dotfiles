@@ -132,6 +132,16 @@ vault() {
 	fi
 }
 
+# Compile Typst document and open resulting PDF in default viewer
+typv() {
+	if [[ -z "$1" ]]; then
+		echo "Usage: typv <file.typ>"
+		return 1
+	fi
+	local pdf="${1%.*}.pdf"
+	typst compile "$1" "$pdf" && open "$pdf"
+}
+
 # ----- Set language and formatting preferences -----
 export LANG=en_US.UTF-8        # Set the default language to English
 export LC_MESSAGES=en_US.UTF-8 # Ensure program messages are displayed in English
