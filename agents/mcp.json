@@ -2,7 +2,7 @@
   "mcpServers": {
     "bigquery": {
       "type": "http",
-      "url": "https://services.dev.sellpy.net/litellm/mcp",
+      "url": "https://ai-gateway.sellpy.net/mcp",
       "headers": {
         "x-litellm-api-key": "Bearer ${SELLPY_AI_GATEWAY_KEY}",
         "x-mcp-servers": "BigQuery"
@@ -10,7 +10,7 @@
     },
     "linear": {
       "type": "http",
-      "url": "https://services.dev.sellpy.net/litellm/mcp",
+      "url": "https://ai-gateway.sellpy.net/mcp",
       "headers": {
         "x-litellm-api-key": "Bearer ${SELLPY_AI_GATEWAY_KEY}",
         "x-mcp-servers": "linear"
@@ -18,7 +18,7 @@
     },
     "betterstack": {
       "type": "http",
-      "url": "https://services.dev.sellpy.net/litellm/mcp",
+      "url": "https://ai-gateway.sellpy.net/mcp",
       "headers": {
         "x-litellm-api-key": "Bearer ${SELLPY_AI_GATEWAY_KEY}",
         "x-mcp-servers": "betterstack"
