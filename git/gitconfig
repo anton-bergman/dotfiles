@@ -8,6 +8,29 @@
 	editor = nvim
 	autocrlf = input
 	excludesfile = ~/.gitignore_global
+	pager = delta
+
+[delta]
+	side-by-side = true
+
+	syntax-theme = "Visual Studio Dark+"
+	keep-plus-minus-markers = true
+	minus-style = syntax "#3f0001"
+	plus-style = syntax "#002800"
+
+	line-numbers = true
+	line-numbers-left-format = "{nm:>4} "
+	line-numbers-right-format = "{np:>4} "
+	line-numbers-left-style = dim
+	line-numbers-right-style = dim
+	line-numbers-zero-style = dim
+
+	file-style = bold yellow
+	file-decoration-style = dim ul
+	hunk-header-style = line-number syntax
+	hunk-header-decoration-style = none
+	hunk-header-file-style = bold yellow
+	hunk-header-line-number-style = bold yellow
 
 [init]
 	defaultBranch = main
@@ -44,6 +67,8 @@
 	br = branch
 	cm = commit -m
 	df = diff
+	dfs = -c delta.side-by-side=true diff
+	dfu = -c delta.side-by-side=false diff
 	lg = log --graph --pretty=format:'%Cred%h%Creset -%C(yellow)%d%Creset %s %Cgreen(%cr) %C(bold blue)<%an>%Creset' --abbrev-commit
 	last = log -1 HEAD --graph --pretty=format:'%Cred%h%Creset -%C(yellow)%d%Creset %s %Cgreen(%cr) %C(bold blue)<%an>%Creset' --abbrev-commit
 	unstage = reset HEAD --
