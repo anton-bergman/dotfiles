@@ -1,0 +1,77 @@
+#!/bin/bash
+set -eu
+
+# ==============================================================================
+# focus-input-source - Context-aware keyboard layout switcher for AeroSpace
+# ==============================================================================
+
+LAYOUT_EN="com.apple.keylayout.ABC"
+LAYOUT_SE="com.apple.keylayout.Swedish-Pro"
+
+# Fallback layout when an app is not in ENGLISH_APPS or SWEDISH_APPS:
+#   "swedish"     -> Always switch to Swedish (Swedish-Pro)
+#   "english"     -> Always switch to English (ABC)
+#   "last-active" -> Leave layout unchanged (keeps previous window's layout)
+DEFAULT_FALLBACK="swedish"
+
+# 1. Apps that must use English (ABC)
+ENGLISH_APPS=(
+	"com.mitchellh.ghostty"            # Ghostty Terminal
+	"org.alacritty"                    # Alacritty
+	"net.kovidgoyal.kitty"             # Kitty
+	"com.microsoft.VSCode"             # VS Code
+	"com.todesktop.230313mzl4w4u92"    # Cursor
+	"com.apple.Terminal"               # macOS Terminal
+)
+
+# 2. Apps that must use Swedish (Swedish-Pro)
+SWEDISH_APPS=(
+	"com.google.Chrome"                # Chrome Browser
+	"com.google.Chrome.app.*"          # All Chrome Web Apps / PWAs (Messenger, etc.)
+	"company.thebrowser.Browser"       # Arc Browser
+	"com.apple.Safari"                 # Safari Browser
+	"com.apple.Safari.WebApp.*"        # Safari PWAs
+	"com.tinyspeck.slackmacgap"        # Slack
+	"com.apple.iChat"                  # Messages
+	"com.apple.mail"                   # Apple Mail
+)
+
+# ==============================================================================
+# Router
+# ==============================================================================
+
+APP_ID="${1:-$(aerospace list-windows --focused --format "%{app-bundle-id}" 2>/dev/null || true)}"
+[ -z "$APP_ID" ] && exit 0
+
+SWITCHER="$HOME/.local/bin/switch-input-source"
+[ -x "$SWITCHER" ] || exit 0
+
+# Check English apps
+for pattern in "${ENGLISH_APPS[@]}"; do
+	if [[ "$APP_ID" == $pattern ]]; then
+		exec "$SWITCHER" "$LAYOUT_EN"
+	fi
+done
+
+# Check Swedish apps
+for pattern in "${SWEDISH_APPS[@]}"; do
+	if [[ "$APP_ID" == $pattern ]]; then
+		exec "$SWITCHER" "$LAYOUT_SE"
+	fi
+done
+
+# Unmatched app fallback
+case "$DEFAULT_FALLBACK" in
+	swedish|se)
+		exec "$SWITCHER" "$LAYOUT_SE"
+		;;
+	english|en)
+		exec "$SWITCHER" "$LAYOUT_EN"
+		;;
+	last-active|last_active|keep|preserve)
+		exit 0
+		;;
+	*)
+		exec "$SWITCHER" "$DEFAULT_FALLBACK"
+		;;
+esac

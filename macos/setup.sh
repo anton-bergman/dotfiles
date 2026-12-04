@@ -17,5 +17,7 @@ if command_exists swiftc && [ -f "$DOTFILES_DIR/macos/aerospace/switch-input-sou
 fi
 
 # Symlink Configurations
+link_file "$DOTFILES_DIR/macos/aerospace/focus-input-source" "$HOME/.local/bin/focus-input-source"
+chmod +x "$DOTFILES_DIR/macos/aerospace/focus-input-source"
 link_file "$DOTFILES_DIR/macos/aerospace/aerospace.toml" "$HOME/.config/aerospace/aerospace.toml"
 link_file "$DOTFILES_DIR/macos/karabiner/karabiner.json" "$HOME/.config/karabiner/karabiner.json"
