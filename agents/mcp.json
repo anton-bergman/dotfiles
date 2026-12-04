@@ -25,11 +25,12 @@
       }
     },
     "redash": {
-      "command": "npx",
-      "args": [
-        "mcp-remote",
-        "https://redash-mcp-worker.johan-e93.workers.dev/mcp"
-      ]
+      "type": "http",
+      "url": "https://ai-gateway.sellpy.net/mcp",
+      "headers": {
+        "x-litellm-api-key": "Bearer ${SELLPY_AI_GATEWAY_KEY}",
+        "x-mcp-servers": "Redash"
+      }
     }
   }
 }

@@ -17,3 +17,6 @@ NOTES.md
 # Git Worktrees
 .worktrees/
 
+# Linux sandbox Python virtualenv
+.venv-linux/
+

@@ -57,12 +57,19 @@ RUN UV_TOOL_DIR=/opt/uv/tools UV_TOOL_BIN_DIR=/usr/local/bin uv tool install poe
 RUN npm install -g prettier @johnnymorganz/stylua-bin @earendil-works/pi-coding-agent \
 	&& npm cache clean --force
 
-# Rename UID 1000 user 'node' -> 'anton' with HOME=/Users/anton to match macOS paths
-RUN mkdir -p /Users \
-	&& usermod -l anton -d /Users/anton -m node \
-	&& groupmod -n anton node \
-	&& mkdir -p /Users/anton/.local/bin /Users/anton/.cache /Users/anton/.pi/agent /Users/anton/.config/opencode /Users/anton/.aws \
-	&& chown -R anton:anton /Users/anton
+# Rename UID 1000 user 'node' -> ${USER_NAME} with HOME=${USER_HOME} to match host paths
+ARG USER_NAME=anton
+ARG USER_HOME=/Users/anton
+ARG USER_UID=1000
+ARG USER_GID=1000
+
+RUN mkdir -p "$(dirname "${USER_HOME}")" \
+	&& if [ "${USER_GID}" != "1000" ]; then groupmod -o -g "${USER_GID}" node; fi \
+	&& if [ "${USER_UID}" != "1000" ]; then usermod -o -u "${USER_UID}" node; fi \
+	&& groupmod -n "${USER_NAME}" node \
+	&& usermod -l "${USER_NAME}" -d "${USER_HOME}" -m node \
+	&& mkdir -p "${USER_HOME}/.local/bin" "${USER_HOME}/.cache" "${USER_HOME}/.pi/agent" "${USER_HOME}/.config/opencode" "${USER_HOME}/.aws" \
+	&& chown -R "${USER_NAME}:${USER_NAME}" "${USER_HOME}"
 
 # Tiny mise shim so pi's npmCommand ("mise exec node@lts -- npm") works inside container
 RUN printf '%s\n' \
@@ -76,12 +83,12 @@ RUN printf '%s\n' \
 	'exec "$@"' > /usr/local/bin/mise \
 	&& chmod +x /usr/local/bin/mise
 
-# Install OpenCode as anton
-USER anton
-ENV HOME=/Users/anton \
-	NPM_CONFIG_PREFIX=/Users/anton/.local \
-	UV_TOOL_BIN_DIR=/Users/anton/.local/bin \
-	PATH="/Users/anton/.local/bin:/Users/anton/.opencode/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+# Install OpenCode as ${USER_NAME}
+USER ${USER_NAME}
+ENV HOME=${USER_HOME} \
+	NPM_CONFIG_PREFIX=${USER_HOME}/.local \
+	UV_TOOL_BIN_DIR=${USER_HOME}/.local/bin \
+	PATH="${USER_HOME}/.local/bin:${USER_HOME}/.opencode/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
 RUN curl -fsSL https://opencode.ai/v2/install | bash
 
@@ -89,17 +96,16 @@ RUN curl -fsSL https://opencode.ai/v2/install | bash
 RUN pi install npm:@gotgenes/pi-permission-system || true \
 	&& pi install npm:pi-web-access || true
 
-# Placeholder credentials & proxy environment (real secrets live only in gateway)
-ENV SELLPY_AI_GATEWAY_KEY=placeholder \
-	GOOGLE_GENAI_API_KEY=placeholder \
-	GH_TOKEN=placeholder \
+# Placeholder credentials & proxy environment (route-specific placeholders injected via compose)
+ENV GH_TOKEN=placeholder \
 	AWS_ACCESS_KEY_ID=profile:default \
 	AWS_SECRET_ACCESS_KEY=placeholder \
 	AWS_SESSION_TOKEN=placeholder \
 	AWS_DEFAULT_REGION=eu-north-1 \
-	HTTP_PROXY=http://127.0.0.1:8080 \
-	HTTPS_PROXY=http://127.0.0.1:8080 \
-	NO_PROXY=127.0.0.1,localhost,host.docker.internal \
+	HTTP_PROXY=http://gateway:8080 \
+	HTTPS_PROXY=http://gateway:8080 \
+	NO_PROXY=127.0.0.1,localhost \
+	UV_PROJECT_ENVIRONMENT=.venv-linux \
 	NODE_EXTRA_CA_CERTS=/tmp/sandbox-ca-bundle.crt \
 	REQUESTS_CA_BUNDLE=/tmp/sandbox-ca-bundle.crt \
 	SSL_CERT_FILE=/tmp/sandbox-ca-bundle.crt \
@@ -107,7 +113,7 @@ ENV SELLPY_AI_GATEWAY_KEY=placeholder \
 	CURL_CA_BUNDLE=/tmp/sandbox-ca-bundle.crt \
 	GIT_SSL_CAINFO=/tmp/sandbox-ca-bundle.crt
 
-COPY --chown=anton:anton entrypoint.sh /usr/local/bin/sandbox-entrypoint.sh
+COPY --chown=${USER_UID}:${USER_GID} entrypoint.sh /usr/local/bin/sandbox-entrypoint.sh
 RUN chmod +x /usr/local/bin/sandbox-entrypoint.sh
 
 ENTRYPOINT ["/usr/local/bin/sandbox-entrypoint.sh"]

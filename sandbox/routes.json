@@ -1,0 +1,44 @@
+{
+  "ai-gateway.sellpy.net": {
+    "env": "SELLPY_AI_GATEWAY_KEY",
+    "headers": {
+      "authorization": "Bearer ${value}",
+      "x-litellm-api-key": "Bearer ${value}"
+    },
+    "blocked_prefixes": [
+      "/key",
+      "/user",
+      "/team",
+      "/organization",
+      "/spend",
+      "/global",
+      "/config",
+      "/cache",
+      "/db",
+      "/credentials",
+      "/guardrails",
+      "/ui",
+      "/swagger",
+      "/openapi",
+      "/litellm/key",
+      "/litellm/user",
+      "/litellm/team",
+      "/litellm/organization",
+      "/litellm/spend",
+      "/litellm/global",
+      "/litellm/config",
+      "/litellm/cache",
+      "/litellm/db",
+      "/litellm/credentials",
+      "/litellm/guardrails",
+      "/litellm/ui",
+      "/litellm/swagger",
+      "/litellm/openapi"
+    ]
+  },
+  "generativelanguage.googleapis.com": {
+    "env": "GOOGLE_GENAI_API_KEY",
+    "replace_header": "x-goog-api-key",
+    "replace_query": "key"
+  }
+}

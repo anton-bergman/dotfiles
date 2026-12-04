@@ -5,10 +5,12 @@ source "$DOTFILES_DIR/lib/utils.sh"
 ensure_base_ready
 
 PI_CONFIG_DIR="$HOME/.pi/agent"
+PI_GENERATED_DIR="$PI_CONFIG_DIR/generated"
 PI_EXTENSIONS_DIR="$PI_CONFIG_DIR/extensions"
 PI_PROMPTS_DIR="$PI_CONFIG_DIR/prompts"
 
 mkdir -p "$PI_CONFIG_DIR"
+mkdir -p "$PI_GENERATED_DIR"
 mkdir -p "$PI_EXTENSIONS_DIR"
 mkdir -p "$PI_PROMPTS_DIR"
 
@@ -16,12 +18,13 @@ mkdir -p "$PI_PROMPTS_DIR"
 link_file "$DOTFILES_DIR/agents" "$HOME/.config/agents"
 
 # Compile global AGENTS.md for Pi (truly optional local guidelines)
-rm -f "$PI_CONFIG_DIR/AGENTS.md"
+rm -f "$PI_GENERATED_DIR/AGENTS.md"
 if [ -f "$DOTFILES_DIR/agents/GUIDELINES.local.md" ]; then
-	cat "$DOTFILES_DIR/agents/GUIDELINES.md" "$DOTFILES_DIR/agents/GUIDELINES.local.md" >"$PI_CONFIG_DIR/AGENTS.md"
+	cat "$DOTFILES_DIR/agents/GUIDELINES.md" "$DOTFILES_DIR/agents/GUIDELINES.local.md" >"$PI_GENERATED_DIR/AGENTS.md"
 else
-	cp "$DOTFILES_DIR/agents/GUIDELINES.md" "$PI_CONFIG_DIR/AGENTS.md"
+	cp "$DOTFILES_DIR/agents/GUIDELINES.md" "$PI_GENERATED_DIR/AGENTS.md"
 fi
+ln -sfn "$PI_GENERATED_DIR/AGENTS.md" "$PI_CONFIG_DIR/AGENTS.md"
 
 # Link root Pi configuration files (*.json, *.yaml, *.yml)
 for cfg in "$DOTFILES_DIR/pi"/*.json "$DOTFILES_DIR/pi"/*.yaml "$DOTFILES_DIR/pi"/*.yml; do
@@ -30,13 +33,13 @@ for cfg in "$DOTFILES_DIR/pi"/*.json "$DOTFILES_DIR/pi"/*.yaml "$DOTFILES_DIR/pi
 done
 
 # Compile Pi-compatible mcp.json (removes client-specific keys like 'type')
-rm -f "$PI_CONFIG_DIR/mcp.json"
+rm -f "$PI_GENERATED_DIR/mcp.json"
 python3 - <<EOF
 import json
 import os
 
 dotfiles_dir = os.path.expanduser("~/dotfiles")
-pi_config_dir = os.path.expanduser("~/.pi/agent")
+pi_generated_dir = os.path.expanduser("~/.pi/agent/generated")
 
 with open(os.path.join(dotfiles_dir, "agents/mcp.json"), "r") as f:
     data = json.load(f)
@@ -47,9 +50,10 @@ for name, server in data.get("mcpServers", {}).items():
     s.pop("type", None)
     clean_servers[name] = s
 
-with open(os.path.join(pi_config_dir, "mcp.json"), "w") as f:
+with open(os.path.join(pi_generated_dir, "mcp.json"), "w") as f:
     json.dump({"mcpServers": clean_servers}, f, indent=2)
 EOF
+ln -sfn "$PI_GENERATED_DIR/mcp.json" "$PI_CONFIG_DIR/mcp.json"
 
 # Link extension-scoped configurations
 rm -f "$PI_EXTENSIONS_DIR/guardrails.ts"

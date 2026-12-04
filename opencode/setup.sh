@@ -5,22 +5,24 @@ source "$DOTFILES_DIR/lib/utils.sh"
 ensure_base_ready
 
 OPENCODE_CONFIG_DIR="$HOME/.config/opencode"
+OPENCODE_GENERATED_DIR="$OPENCODE_CONFIG_DIR/generated"
 OPENCODE_THEMES_DIR="$OPENCODE_CONFIG_DIR/themes"
 
-mkdir -p "$OPENCODE_THEMES_DIR"
+mkdir -p "$OPENCODE_GENERATED_DIR" "$OPENCODE_THEMES_DIR"
 
 # Ensure agents central directory is linked
 link_file "$DOTFILES_DIR/agents" "$HOME/.config/agents"
 
 # Compile global AGENTS.md for OpenCode (truly optional local guidelines)
-rm -f "$OPENCODE_CONFIG_DIR/AGENTS.md"
+rm -f "$OPENCODE_GENERATED_DIR/AGENTS.md"
 if [ -f "$DOTFILES_DIR/agents/GUIDELINES.local.md" ]; then
-	cat "$DOTFILES_DIR/agents/GUIDELINES.md" "$DOTFILES_DIR/agents/GUIDELINES.local.md" >"$OPENCODE_CONFIG_DIR/AGENTS.md"
+	cat "$DOTFILES_DIR/agents/GUIDELINES.md" "$DOTFILES_DIR/agents/GUIDELINES.local.md" >"$OPENCODE_GENERATED_DIR/AGENTS.md"
 else
-	cp "$DOTFILES_DIR/agents/GUIDELINES.md" "$OPENCODE_CONFIG_DIR/AGENTS.md"
+	cp "$DOTFILES_DIR/agents/GUIDELINES.md" "$OPENCODE_GENERATED_DIR/AGENTS.md"
 fi
+ln -sfn "$OPENCODE_GENERATED_DIR/AGENTS.md" "$OPENCODE_CONFIG_DIR/AGENTS.md"
 
-rm -f "$OPENCODE_CONFIG_DIR/opencode.json"
+rm -f "$OPENCODE_GENERATED_DIR/opencode.json"
 
 # Compile and write main configuration with merged MCPs
 python3 - <<EOF
@@ -29,7 +31,7 @@ import os
 import re
 
 dotfiles_dir = os.path.expanduser("~/dotfiles")
-opencode_config_dir = os.path.expanduser("~/.config/opencode")
+opencode_generated_dir = os.path.expanduser("~/.config/opencode/generated")
 
 # Load template config and strip comments
 with open(os.path.join(dotfiles_dir, "opencode/opencode.json"), "r") as f:
@@ -63,16 +65,19 @@ for name, mcp_server in mcp_data.get("mcpServers", {}).items():
 
 config["mcp"] = opencode_mcp
 
-os.makedirs(opencode_config_dir, exist_ok=True)
-with open(os.path.join(opencode_config_dir, "opencode.json"), "w") as f:
+os.makedirs(opencode_generated_dir, exist_ok=True)
+with open(os.path.join(opencode_generated_dir, "opencode.json"), "w") as f:
     json.dump(config, f, indent=2)
 EOF
+ln -sfn "$OPENCODE_GENERATED_DIR/opencode.json" "$OPENCODE_CONFIG_DIR/opencode.json"
 
 # Link theme
 link_file "$DOTFILES_DIR/opencode/my-theme.json" "$OPENCODE_THEMES_DIR/my-theme.json"
 
-# Link plugins directory
-link_file "$DOTFILES_DIR/opencode/plugins" "$OPENCODE_CONFIG_DIR/plugins"
+# Link plugins directory (only if present)
+if [ -d "$DOTFILES_DIR/opencode/plugins" ]; then
+	link_file "$DOTFILES_DIR/opencode/plugins" "$OPENCODE_CONFIG_DIR/plugins"
+fi
 
 # Link skills directory from central hub
 link_file "$DOTFILES_DIR/agents/skills" "$OPENCODE_CONFIG_DIR/skills"

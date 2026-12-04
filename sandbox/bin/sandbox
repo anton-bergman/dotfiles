@@ -4,7 +4,6 @@ set -euo pipefail
 DOTFILES_DIR="${DOTFILES_DIR:-$HOME/dotfiles}"
 SANDBOX_DIR="$DOTFILES_DIR/sandbox"
 SANDBOX_CONFIG_DIR="$HOME/.config/sandbox"
-PERIMETER_CONF="$SANDBOX_CONFIG_DIR/perimeter.conf"
 PERIMETER_COMPOSE="$SANDBOX_CONFIG_DIR/compose.perimeter.yaml"
 AWS_CREDS_FILE="$SANDBOX_CONFIG_DIR/aws_creds.json"
 CONTAINER_NAME="sandbox-agent"
@@ -13,12 +12,32 @@ COLIMA_CPU="${SANDBOX_COLIMA_CPU:-4}"
 COLIMA_MEMORY="${SANDBOX_COLIMA_MEMORY:-8}"
 COLIMA_DISK="${SANDBOX_COLIMA_DISK:-60}"
 
+# Cross-OS build args (macOS uses 1000:1000 via Colima virtiofs; Linux matches host UID/GID)
+export SANDBOX_USER_NAME="${SANDBOX_USER_NAME:-$(id -un)}"
+export SANDBOX_USER_HOME="${SANDBOX_USER_HOME:-$HOME}"
+if [ "$(uname -s)" = "Darwin" ]; then
+	export SANDBOX_USER_UID="${SANDBOX_USER_UID:-1000}"
+	export SANDBOX_USER_GID="${SANDBOX_USER_GID:-1000}"
+else
+	export SANDBOX_USER_UID="${SANDBOX_USER_UID:-$(id -u)}"
+	export SANDBOX_USER_GID="${SANDBOX_USER_GID:-$(id -g)}"
+fi
+
 mkdir -p "$SANDBOX_CONFIG_DIR"
 : >"$SANDBOX_CONFIG_DIR/empty"
 if [ ! -f "$AWS_CREDS_FILE" ]; then
 	printf '{}\n' >"$AWS_CREDS_FILE"
 	chmod 600 "$AWS_CREDS_FILE"
 fi
+
+active_config_file() {
+	local name="$1"
+	if [ -f "$SANDBOX_CONFIG_DIR/$name" ]; then
+		printf '%s\n' "$SANDBOX_CONFIG_DIR/$name"
+	else
+		printf '%s\n' "$SANDBOX_DIR/$name"
+	fi
+}
 
 compose_cmd() {
 	local args=(-f "$SANDBOX_DIR/compose.yaml")
@@ -47,39 +66,85 @@ ensure_colima() {
 	fi
 }
 
-generate_perimeter_compose() {
-	if [ ! -f "$PERIMETER_CONF" ]; then
-		cp "$SANDBOX_DIR/perimeter.conf.example" "$PERIMETER_CONF"
-	fi
-
-	python3 - "$PERIMETER_CONF" "$PERIMETER_COMPOSE" <<'PYEOF'
+route_env_names() {
+	local routes_file
+	routes_file="$(active_config_file routes.json)"
+	python3 - "$routes_file" <<'PYEOF'
+import json
 import os
 import sys
 
-conf_path, out_path = sys.argv[1], sys.argv[2]
+path = sys.argv[1]
+if not os.path.exists(path):
+    sys.exit(0)
+with open(path, encoding="utf-8") as f:
+    data = json.load(f)
+seen = set()
+if isinstance(data, dict):
+    for spec in data.values():
+        if isinstance(spec, dict):
+            env = spec.get("env", "")
+            if isinstance(env, str) and env and env not in seen:
+                seen.add(env)
+                print(env)
+PYEOF
+}
+
+generate_perimeter_compose() {
+	local perimeter_conf routes_file
+	perimeter_conf="$(active_config_file perimeter.conf)"
+	routes_file="$(active_config_file routes.json)"
+
+	python3 - "$perimeter_conf" "$routes_file" "$PERIMETER_COMPOSE" <<'PYEOF'
+import json
+import os
+import sys
+
+conf_path, routes_path, out_path = sys.argv[1], sys.argv[2], sys.argv[3]
 volumes = []
 
-with open(conf_path, encoding="utf-8") as f:
-    for raw in f:
-        line = raw.split("#", 1)[0].strip()
-        if not line:
-            continue
-        if ":" in line:
-            path_part, mode = line.rsplit(":", 1)
-            mode = mode.strip()
-            if mode not in ("ro", "rw"):
-                mode = "rw"
-        else:
-            path_part, mode = line, "rw"
+if os.path.exists(conf_path):
+    with open(conf_path, encoding="utf-8") as f:
+        for raw in f:
+            line = raw.split("#", 1)[0].strip()
+            if not line:
+                continue
+            if ":" in line:
+                path_part, mode = line.rsplit(":", 1)
+                mode = mode.strip()
+                if mode not in ("ro", "rw"):
+                    mode = "rw"
+            else:
+                path_part, mode = line, "rw"
 
-        host_path = os.path.abspath(os.path.expanduser(path_part.strip()))
-        if not os.path.exists(host_path):
-            print(f"Warning: perimeter path does not exist, skipping: {host_path}", file=sys.stderr)
-            continue
-        volumes.append(f"      - {host_path}:{host_path}:{mode}")
+            host_path = os.path.abspath(os.path.expanduser(path_part.strip()))
+            if not os.path.exists(host_path):
+                print(f"Warning: perimeter path does not exist, skipping: {host_path}", file=sys.stderr)
+                continue
+            volumes.append(f"      - {host_path}:{host_path}:{mode}")
+
+route_envs = []
+if os.path.exists(routes_path):
+    with open(routes_path, encoding="utf-8") as f:
+        data = json.load(f)
+    if isinstance(data, dict):
+        for spec in data.values():
+            if isinstance(spec, dict):
+                env = spec.get("env", "")
+                if isinstance(env, str) and env and env not in route_envs:
+                    route_envs.append(env)
 
 with open(out_path, "w", encoding="utf-8") as f:
-    f.write("services:\n  sandbox:\n")
+    f.write("services:\n")
+    if route_envs:
+        f.write("  gateway:\n    environment:\n")
+        for env in route_envs:
+            f.write(f"      {env}: ${{{env}:-}}\n")
+    f.write("  sandbox:\n")
+    if route_envs:
+        f.write("    environment:\n")
+        for env in route_envs:
+            f.write(f"      {env}: placeholder\n")
     if volumes:
         f.write("    volumes:\n")
         for v in volumes:
@@ -136,26 +201,36 @@ PYEOF
 }
 
 resolve_host_secrets() {
-	if [ -z "${SELLPY_AI_GATEWAY_KEY:-}" ] || [ -z "${GOOGLE_GENAI_API_KEY:-}" ]; then
-		if command -v rbw >/dev/null 2>&1 && ! rbw unlocked >/dev/null 2>&1; then
-			if [ -t 0 ]; then
-				echo "Unlocking Bitwarden (rbw) to fetch API keys..."
-				rbw unlock || true
-			fi
+	local envs=()
+	while IFS= read -r env_name; do
+		[ -n "$env_name" ] && envs+=("$env_name")
+	done < <(route_env_names)
+
+	local needs_fnox=0
+	for env_name in "${envs[@]}"; do
+		if [ -z "${!env_name:-}" ]; then
+			needs_fnox=1
+			break
+		fi
+	done
+
+	if [ "$needs_fnox" -eq 1 ] && command -v rbw >/dev/null 2>&1 && ! rbw unlocked >/dev/null 2>&1; then
+		if [ -t 0 ]; then
+			echo "Unlocking Bitwarden (rbw) to fetch API keys..."
+			rbw unlock || true
 		fi
 	fi
 
-	if command -v fnox >/dev/null 2>&1; then
-		SELLPY_AI_GATEWAY_KEY="${SELLPY_AI_GATEWAY_KEY:-$(fnox get SELLPY_AI_GATEWAY_KEY 2>/dev/null || true)}"
-		GOOGLE_GENAI_API_KEY="${GOOGLE_GENAI_API_KEY:-$(fnox get GOOGLE_GENAI_API_KEY 2>/dev/null || true)}"
-	fi
-
-	if [ -z "${SELLPY_AI_GATEWAY_KEY:-}" ]; then
-		echo "Warning: SELLPY_AI_GATEWAY_KEY is empty (unlock rbw / check fnox)." >&2
-	fi
-	if [ -z "${GOOGLE_GENAI_API_KEY:-}" ]; then
-		echo "Warning: GOOGLE_GENAI_API_KEY is empty (unlock rbw / check fnox)." >&2
-	fi
+	for env_name in "${envs[@]}"; do
+		local val="${!env_name:-}"
+		if [ -z "$val" ] && command -v fnox >/dev/null 2>&1; then
+			val="$(fnox get "$env_name" 2>/dev/null || true)"
+		fi
+		if [ -z "$val" ]; then
+			echo "Warning: $env_name is empty (export it or check fnox/rbw)." >&2
+		fi
+		export "$env_name=$val"
+	done
 
 	if command -v gh >/dev/null 2>&1; then
 		GH_TOKEN="${GH_TOKEN:-$(gh auth token 2>/dev/null || true)}"
@@ -164,12 +239,13 @@ resolve_host_secrets() {
 		echo "Warning: GH_TOKEN is empty (run 'gh auth login' on host for GitHub read access)." >&2
 	fi
 
-	export SELLPY_AI_GATEWAY_KEY GOOGLE_GENAI_API_KEY GH_TOKEN
-	export SANDBOX_AWS_CREDS_FILE="$AWS_CREDS_FILE"
+	export GH_TOKEN
 }
 
 resolve_workdir() {
-	python3 - "$PERIMETER_CONF" "$HOME/dotfiles" "$PWD" <<'PYEOF'
+	local perimeter_conf
+	perimeter_conf="$(active_config_file perimeter.conf)"
+	python3 - "$perimeter_conf" "$HOME/dotfiles" "$PWD" <<'PYEOF'
 import os
 import sys
 
@@ -211,7 +287,10 @@ exec_in_sandbox() {
 		esac
 	done
 
-	local docker_args=(-it)
+	local docker_args=(-it -e "TERM=${TERM:-xterm-256color}" -e "COLORTERM=${COLORTERM:-truecolor}")
+	if [ -n "${TERM_PROGRAM:-}" ]; then
+		docker_args+=(-e "TERM_PROGRAM=$TERM_PROGRAM")
+	fi
 	local workdir
 	workdir="$(resolve_workdir || true)"
 	if [ -n "$workdir" ]; then
@@ -228,20 +307,122 @@ exec_in_sandbox() {
 	fi
 }
 
+forward_port() {
+	local container_port="${1:-}"
+	local host_port="${2:-$container_port}"
+	if [ -z "$container_port" ]; then
+		echo "Usage: sandbox forward <container_port> [host_port]" >&2
+		exit 1
+	fi
+
+	exec python3 - "$CONTAINER_NAME" "$container_port" "$host_port" <<'PYEOF'
+import asyncio
+import signal
+import sys
+
+container, cport, hport = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
+
+BRIDGE = f"""
+import asyncio, os, sys
+async def main():
+    r, w = await asyncio.open_connection("127.0.0.1", {cport})
+    loop = asyncio.get_running_loop()
+    sr = asyncio.StreamReader()
+    await loop.connect_read_pipe(lambda: asyncio.StreamReaderProtocol(sr), sys.stdin.buffer)
+    async def c2s():
+        try:
+            while data := await sr.read(65536):
+                w.write(data)
+                await w.drain()
+        finally:
+            w.close()
+    async def s2c():
+        try:
+            while data := await r.read(65536):
+                os.write(1, data)
+        except Exception:
+            pass
+    await asyncio.gather(c2s(), s2c(), return_exceptions=True)
+asyncio.run(main())
+"""
+
+
+async def handle(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+    proc = await asyncio.create_subprocess_exec(
+        "docker", "exec", "-i", container, "python3", "-u", "-c", BRIDGE,
+        stdin=asyncio.subprocess.PIPE,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.DEVNULL,
+    )
+
+    async def pipe_in() -> None:
+        assert proc.stdin is not None
+        try:
+            while data := await reader.read(65536):
+                proc.stdin.write(data)
+                await proc.stdin.drain()
+        except Exception:
+            pass
+        finally:
+            proc.stdin.close()
+
+    async def pipe_out() -> None:
+        assert proc.stdout is not None
+        try:
+            while data := await proc.stdout.read(65536):
+                writer.write(data)
+                await writer.drain()
+        except Exception:
+            pass
+        finally:
+            writer.close()
+
+    await asyncio.gather(pipe_in(), pipe_out(), return_exceptions=True)
+    if proc.returncode is None:
+        proc.terminate()
+        await proc.wait()
+
+
+async def main() -> None:
+    try:
+        server = await asyncio.start_server(handle, "127.0.0.1", hport)
+    except OSError as exc:
+        print(
+            f"Error: cannot bind 127.0.0.1:{hport} ({exc}). "
+            f"Try: sandbox forward {cport} <other_host_port>",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+
+    print(f"Forwarding http://127.0.0.1:{hport} -> {container}:127.0.0.1:{cport} (Ctrl+C to stop)")
+    stop = asyncio.Event()
+    loop = asyncio.get_running_loop()
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        loop.add_signal_handler(sig, stop.set)
+
+    async with server:
+        await stop.wait()
+
+
+asyncio.run(main())
+PYEOF
+}
+
 usage() {
 	cat <<'EOF'
 Usage: sandbox <command> [options]
 
 Commands:
-  up [--aws-profile <name>...]   Start Colima (if needed), gateway, and sandbox
-  down                           Stop gateway and sandbox containers
-  rebuild                        Rebuild images and recreate containers
-  status                         Show Colima and container status
-  logs [service]                 Tail container logs (gateway | sandbox)
-  aws-refresh <profile...>       Refresh AWS STS credentials in gateway live
-  pi [--aws <profile>] [args]    Run pi inside the sandbox (auto-matches $PWD)
-  opencode [--aws <p>] [args]    Run opencode inside the sandbox (auto-matches $PWD)
-  shell [--aws <profile>]        Open an interactive bash shell in the sandbox
+  up [--aws-profile <name>...]       Start Colima (if needed), gateway, and sandbox
+  down                               Stop gateway and sandbox containers
+  rebuild                            Rebuild images and recreate containers
+  status                             Show Colima and container status
+  logs [service]                     Tail container logs (gateway | sandbox)
+  aws-refresh <profile...>           Refresh AWS STS credentials in gateway live
+  forward <container_port> [host_p]  Forward a sandbox port to 127.0.0.1 on demand
+  pi [--aws <profile>] [args]        Run pi inside the sandbox (auto-matches $PWD)
+  opencode [--aws <p>] [args]        Run opencode inside the sandbox (auto-matches $PWD)
+  shell [--aws <profile>]            Open an interactive bash shell in the sandbox
 EOF
 }
 
@@ -304,6 +485,9 @@ main() {
 			exit 1
 		fi
 		refresh_aws_profiles "$@"
+		;;
+	forward)
+		forward_port "$@"
 		;;
 	pi)
 		exec_in_sandbox pi "$@"

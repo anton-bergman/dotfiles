@@ -18,7 +18,19 @@ else
 	cp /etc/ssl/certs/ca-certificates.crt "$CA_BUNDLE"
 fi
 
+# Link agent config files into directory-mounted paths so edits & /reload sync live
+mkdir -p "$HOME/.pi/agent" "$HOME/.config/opencode"
+ln -sfn "$HOME/dotfiles/pi/settings.json" "$HOME/.pi/agent/settings.json"
+ln -sfn "$HOME/dotfiles/pi/keybindings.json" "$HOME/.pi/agent/keybindings.json"
+ln -sfn "$HOME/.pi/agent/generated/AGENTS.md" "$HOME/.pi/agent/AGENTS.md"
+ln -sfn "$HOME/.pi/agent/generated/mcp.json" "$HOME/.pi/agent/mcp.json"
+ln -sfn "$HOME/.config/opencode/generated/AGENTS.md" "$HOME/.config/opencode/AGENTS.md"
+ln -sfn "$HOME/.config/opencode/generated/opencode.json" "$HOME/.config/opencode/opencode.json"
+
 # Configure non-interactive git credential helper using GH_TOKEN placeholder
 git config --global credential.helper '!f() { echo "username=x-access-token"; echo "password=${GH_TOKEN:-placeholder}"; }; f'
+if [ -f "$HOME/dotfiles/git/gitignore_global" ]; then
+	git config --global core.excludesfile "$HOME/dotfiles/git/gitignore_global"
+fi
 
 exec "$@"
