@@ -18,6 +18,7 @@ MODULES=(
 	nvim
 	ghostty
 	lazygit
+	lazydocker
 	fnox
 	pi
 	claude
@@ -35,6 +36,7 @@ DEFAULT_ACTIVE_MODULES=(
 	nvim
 	ghostty
 	lazygit
+	lazydocker
 	fnox
 	pi
 	claude
@@ -65,6 +67,7 @@ get_mise_tools() {
 	core) echo "fzf ripgrep lazygit fastfetch starship gh tlrc hunk github:pamburus/hl" ;;
 	nvim) echo "neovim" ;;
 	tmux) echo "tmux" ;;
+	lazydocker) echo "aqua:jesseduffield/lazydocker" ;;
 	fnox) echo "fnox" ;;
 	pi) echo "npm:@earendil-works/pi-coding-agent" ;;
 	claude) echo "claude" ;;
@@ -82,6 +85,7 @@ get_module_description() {
 	nvim) echo "Neovim editor, LSPs & configuration" ;;
 	ghostty) echo "GPU terminal emulator & configuration" ;;
 	lazygit) echo "Terminal UI for git & delta diff renderer configuration" ;;
+	lazydocker) echo "Terminal UI for docker container management" ;;
 	fnox) echo "Secret injection & credential daemon" ;;
 	pi) echo "Pi coding agent, local packages & MCP manifests" ;;
 	claude) echo "Claude Code assistant, guidelines & MCP manifests" ;;
