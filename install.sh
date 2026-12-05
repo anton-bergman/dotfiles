@@ -10,24 +10,9 @@ source "$DOTFILES_DIR/lib/utils.sh"
 source "$DOTFILES_DIR/lib/orchestrator.sh"
 
 # --- 1. Module Registries ---
-MODULES=(
+FOUNDATION_MODULES=(
 	base
 	core
-	zsh
-	tmux
-	nvim
-	ghostty
-	lazygit
-	lazydocker
-	fnox
-	pi
-	claude
-	opencode
-	vscode
-	macos
-	wallpapers
-	python-lab
-	sandbox
 )
 
 DEFAULT_ACTIVE_MODULES=(
@@ -39,9 +24,19 @@ DEFAULT_ACTIVE_MODULES=(
 	lazydocker
 	fnox
 	pi
+)
+
+DEFAULT_DORMANT_MODULES=(
 	claude
 	opencode
+	vscode
+	macos
+	wallpapers
+	python-lab
+	sandbox
 )
+
+MODULES=("${FOUNDATION_MODULES[@]}" "${DEFAULT_ACTIVE_MODULES[@]}" "${DEFAULT_DORMANT_MODULES[@]}")
 
 META_MODULE_KEYS=(
 	agents
@@ -64,7 +59,7 @@ get_meta_module() {
 get_mise_tools() {
 	case "$1" in
 	base) echo "node uv python bun usage" ;;
-	core) echo "fzf ripgrep lazygit fastfetch starship gh tlrc hunk github:pamburus/hl" ;;
+	core) echo "fzf ripgrep lazygit fastfetch starship gh tlrc delta typst github:pamburus/hl" ;;
 	nvim) echo "neovim" ;;
 	tmux) echo "tmux" ;;
 	lazydocker) echo "aqua:jesseduffield/lazydocker" ;;
@@ -156,7 +151,7 @@ main() {
 			fi
 		done
 
-		local total_elapsed=$(( $(date +%s) - start_time ))
+		local total_elapsed=$(($(date +%s) - start_time))
 
 		if [ ${#failed_modules[@]} -eq 0 ]; then
 			log_header "Finished: All active modules synchronized in ${total_elapsed}s"
@@ -174,6 +169,15 @@ main() {
 		local expanded_targets
 		expanded_targets=$(resolve_targets "$target")
 
+		# Validate that all resolved targets exist in MODULES
+		for mod in $expanded_targets; do
+			if ! contains_element "$mod" "${MODULES[@]}"; then
+				log_error "Unknown module or target: '$target'"
+				echo "Run './install.sh list' to see all available modules and meta-modules." >&2
+				exit 1
+			fi
+		done
+
 		for mod in $expanded_targets; do
 			if [ "$mod" = "base" ]; then
 				sync_base
@@ -185,7 +189,7 @@ main() {
 			fi
 		done
 
-		local total_elapsed=$(( $(date +%s) - start_time ))
+		local total_elapsed=$(($(date +%s) - start_time))
 		log_header "Target '$target' synchronized in ${total_elapsed}s"
 	fi
 }
