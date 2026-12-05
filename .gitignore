@@ -17,7 +17,7 @@ zsh/plugins/*
 opencode/plugins/*
 !opencode/plugins/.gitkeep
 wallpapers/*
-!wallpapers/.gitkeep
+!wallpapers/setup.sh
 
 # AI Agent Core (Private Skills & Commands)
 agents/commands/build-dashboard.md
