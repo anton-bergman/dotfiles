@@ -122,7 +122,7 @@ sync_core() {
 	log_module_start "core" "utilities"
 
 	log_action "Resolving" "core CLI tools (mise)"
-	run_task "Mise core tools" mise install fzf ripgrep lazygit fastfetch starship gh tlrc delta typst github:pamburus/hl
+	run_task "Mise core tools" mise install fzf ripgrep fastfetch starship tlrc typst github:pamburus/hl
 
 	log_action "Resolving" "core host packages (packages.psv)"
 	host_install_module "core"

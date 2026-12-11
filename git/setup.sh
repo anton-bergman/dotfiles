@@ -5,19 +5,24 @@ DOTFILES_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "$DOTFILES_DIR/lib/utils.sh"
 ensure_base_ready
 
-CONFIG_SRC="$DOTFILES_DIR/lazygit/config.yml"
+# --- Git Core Configurations ---
+link_file "$DOTFILES_DIR/git/gitconfig" "$HOME/.gitconfig"
+link_file "$DOTFILES_DIR/git/gitignore_global" "$HOME/.gitignore_global"
+
+# --- Lazygit TUI Configuration ---
+LAZYGIT_CONFIG="$DOTFILES_DIR/git/lazygit.yml"
 
 if [ "$IS_MAC" = true ]; then
 	MAC_DIR="$HOME/Library/Application Support/lazygit"
 	mkdir -p "$MAC_DIR"
-	link_file "$CONFIG_SRC" "$MAC_DIR/config.yml"
+	link_file "$LAZYGIT_CONFIG" "$MAC_DIR/config.yml"
 
 	# Dual-link to XDG directory for CLI/Neovim compatibility
 	XDG_DIR="$HOME/.config/lazygit"
 	mkdir -p "$XDG_DIR"
-	link_file "$CONFIG_SRC" "$XDG_DIR/config.yml"
+	link_file "$LAZYGIT_CONFIG" "$XDG_DIR/config.yml"
 else
 	LINUX_DIR="$HOME/.config/lazygit"
 	mkdir -p "$LINUX_DIR"
-	link_file "$CONFIG_SRC" "$LINUX_DIR/config.yml"
+	link_file "$LAZYGIT_CONFIG" "$LINUX_DIR/config.yml"
 fi

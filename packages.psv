@@ -8,7 +8,4 @@ karabiner      | macos    | cask:karabiner-elements           | skip            
 rbw            | core     | brew:rbw                          | pacman:rbw            | cmd:rbw        | Unofficial Bitwarden CLI client in Rust
 visidata       | core     | uv:visidata                       | uv:visidata           | cmd:vd         | Terminal tabular data explorer
 btop           | core     | brew:btop                         | pacman:btop           | cmd:btop       | Resource monitor
-colima         | sandbox  | brew:colima                       | skip                  | cmd:colima     | Container runtime VM for macOS
-docker         | sandbox  | brew:docker                       | pacman:docker         | cmd:docker     | Docker CLI client
-docker-compose | sandbox  | brew:docker-compose               | pacman:docker-compose | cmd:docker-compose | Docker Compose plugin/CLI
-docker-buildx  | sandbox  | brew:docker-buildx                | skip                  | receipt        | Docker Buildx plugin
+colima         | docker   | brew:colima                       | skip                  | cmd:colima     | Container runtime VM for macOS

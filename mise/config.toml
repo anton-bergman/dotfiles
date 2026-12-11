@@ -21,18 +21,23 @@ fzf = "latest"
 ripgrep = "latest"
 "github:pamburus/hl" = "latest"
 
-# Git
-gh = "latest"
-lazygit = "latest"
-"aqua:jesseduffield/lazydocker" = "latest"
-delta = "latest"
-
 # Document writing
 typst = "latest"
 
 # ==========================================
 # Subsystems
 # ==========================================
+# Module: git
+gh = "latest"
+lazygit = "latest"
+delta = "latest"
+
+# Module: docker
+docker-cli = "latest"
+docker-compose = "latest"
+"github:docker/buildx" = "latest"
+"aqua:jesseduffield/lazydocker" = "latest"
+
 # Module: nvim
 neovim = "stable"
 

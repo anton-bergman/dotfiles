@@ -16,12 +16,12 @@ FOUNDATION_MODULES=(
 )
 
 DEFAULT_ACTIVE_MODULES=(
+	git
 	zsh
 	tmux
 	nvim
+	docker
 	ghostty
-	lazygit
-	lazydocker
 	fnox
 	pi
 )
@@ -59,10 +59,11 @@ get_meta_module() {
 get_mise_tools() {
 	case "$1" in
 	base) echo "node uv python bun usage" ;;
-	core) echo "fzf ripgrep lazygit fastfetch starship gh tlrc delta typst github:pamburus/hl" ;;
+	core) echo "fzf ripgrep fastfetch starship tlrc typst github:pamburus/hl" ;;
+	git) echo "gh lazygit delta" ;;
+	docker) echo "docker-cli docker-compose github:docker/buildx aqua:jesseduffield/lazydocker" ;;
 	nvim) echo "neovim" ;;
 	tmux) echo "tmux" ;;
-	lazydocker) echo "aqua:jesseduffield/lazydocker" ;;
 	fnox) echo "fnox" ;;
 	pi) echo "npm:@earendil-works/pi-coding-agent" ;;
 	claude) echo "claude" ;;
@@ -74,13 +75,13 @@ get_mise_tools() {
 get_module_description() {
 	case "$1" in
 	base) echo "Foundation language runtimes & engines (node, python, uv, bun, poetry)" ;;
-	core) echo "Universal CLI utilities (fzf, rg, lazygit, btop, fastfetch, fnox, vd)" ;;
-	zsh) echo "Shell environment, plugins, starship prompt & gitconfig" ;;
+	core) echo "Universal CLI utilities (fzf, rg, btop, fastfetch, fnox, vd, typst)" ;;
+	git) echo "Git version control, delta pager, GitHub CLI & Lazygit TUI" ;;
+	zsh) echo "Shell environment, plugins & starship prompt" ;;
 	tmux) echo "Terminal multiplexer, TPM plugins & safe copy daemon" ;;
 	nvim) echo "Neovim editor, LSPs & configuration" ;;
+	docker) echo "Docker runtime (colima), CLI, compose, buildx & Lazydocker TUI" ;;
 	ghostty) echo "GPU terminal emulator & configuration" ;;
-	lazygit) echo "Terminal UI for git & delta diff renderer configuration" ;;
-	lazydocker) echo "Terminal UI for docker container management" ;;
 	fnox) echo "Secret injection & credential daemon" ;;
 	pi) echo "Pi coding agent, local packages & MCP manifests" ;;
 	claude) echo "Claude Code assistant, guidelines & MCP manifests" ;;

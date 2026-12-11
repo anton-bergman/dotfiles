@@ -21,6 +21,4 @@ if [ -f "$DOTFILES_DIR/zsh/zshrc.local" ]; then
 fi
 
 link_file "$DOTFILES_DIR/vim/vimrc" "$HOME/.vimrc"
-link_file "$DOTFILES_DIR/git/gitconfig" "$HOME/.gitconfig"
-link_file "$DOTFILES_DIR/git/gitignore_global" "$HOME/.gitignore_global"
 link_file "$DOTFILES_DIR/starship/starship.toml" "$HOME/.config/starship.toml"
