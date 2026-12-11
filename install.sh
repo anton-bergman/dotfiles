@@ -15,7 +15,7 @@ FOUNDATION_MODULES=(
 	core
 )
 
-DEFAULT_ACTIVE_MODULES=(
+ACTIVE_MODULES=(
 	git
 	zsh
 	tmux
@@ -26,7 +26,7 @@ DEFAULT_ACTIVE_MODULES=(
 	pi
 )
 
-DEFAULT_DORMANT_MODULES=(
+INACTIVE_MODULES=(
 	claude
 	opencode
 	vscode
@@ -36,7 +36,7 @@ DEFAULT_DORMANT_MODULES=(
 	sandbox
 )
 
-MODULES=("${FOUNDATION_MODULES[@]}" "${DEFAULT_ACTIVE_MODULES[@]}" "${DEFAULT_DORMANT_MODULES[@]}")
+MODULES=("${FOUNDATION_MODULES[@]}" "${ACTIVE_MODULES[@]}" "${INACTIVE_MODULES[@]}")
 
 META_MODULE_KEYS=(
 	agents
@@ -45,7 +45,7 @@ META_MODULE_KEYS=(
 	desktop
 )
 
-# --- 2. Module Metadata & Mappings ---
+# --- 2. Module Metadata & Dynamic Resolvers ---
 get_meta_module() {
 	case "$1" in
 	agents) echo "pi claude opencode" ;;
@@ -57,19 +57,81 @@ get_meta_module() {
 }
 
 get_mise_tools() {
-	case "$1" in
-	base) echo "node uv python bun usage" ;;
-	core) echo "fzf ripgrep fastfetch starship tlrc typst github:pamburus/hl" ;;
-	git) echo "gh lazygit delta" ;;
-	docker) echo "docker-cli docker-compose github:docker/buildx aqua:jesseduffield/lazydocker" ;;
-	nvim) echo "neovim" ;;
-	tmux) echo "tmux" ;;
-	fnox) echo "fnox" ;;
-	pi) echo "npm:@earendil-works/pi-coding-agent" ;;
-	claude) echo "claude" ;;
-	opencode) echo "opencode" ;;
-	*) echo "" ;;
-	esac
+	local mod="$1"
+	python3 -c '
+import sys, re
+
+target_mod = sys.argv[1]
+with open("'"$DOTFILES_DIR"'/mise/config.toml") as f:
+    lines = f.readlines()
+
+in_tools = False
+current_mod = ""
+tools = []
+
+for line in lines:
+    raw = line.strip()
+    if raw.startswith("[tools]"):
+        in_tools = True
+        continue
+    elif raw.startswith("["):
+        in_tools = False
+        continue
+
+    if not in_tools:
+        continue
+
+    if raw.startswith("# Module:"):
+        m = re.search(r"# Module:\s*([a-zA-Z0-9_-]+)", raw)
+        if m:
+            current_mod = m.group(1)
+        continue
+
+    if current_mod == target_mod and "=" in raw and not raw.startswith("#"):
+        key = raw.split("=")[0].strip().strip("\"")
+        tools.append(key)
+
+print(" ".join(tools))
+' "$mod"
+}
+
+get_bootstrap_packages() {
+	local mod="$1"
+	python3 -c '
+import sys, re
+
+target_mod = sys.argv[1]
+with open("'"$DOTFILES_DIR"'/mise/config.toml") as f:
+    lines = f.readlines()
+
+in_bootstrap = False
+current_mod = ""
+pkgs = []
+
+for line in lines:
+    raw = line.strip()
+    if raw.startswith("[bootstrap.packages]"):
+        in_bootstrap = True
+        continue
+    elif raw.startswith("["):
+        in_bootstrap = False
+        continue
+
+    if not in_bootstrap:
+        continue
+
+    if raw.startswith("# Module:"):
+        m = re.search(r"# Module:\s*([a-zA-Z0-9_-]+)", raw)
+        if m:
+            current_mod = m.group(1)
+        continue
+
+    if current_mod == target_mod and "=" in raw and not raw.startswith("#"):
+        key = raw.split("=")[0].strip().strip("\"")
+        pkgs.append(key)
+
+print(" ".join(pkgs))
+' "$mod"
 }
 
 get_module_description() {

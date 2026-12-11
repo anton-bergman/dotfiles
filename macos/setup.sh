@@ -9,6 +9,12 @@ if [ "$IS_MAC" = false ]; then
 	exit 0
 fi
 
+# Install AeroSpace via Homebrew tap if not present
+if ! command_exists aerospace; then
+	info "Installing AeroSpace via Homebrew tap..."
+	brew install --cask nikitabobko/tap/aerospace
+fi
+
 # Compile input source switcher if swiftc is available
 if command_exists swiftc && [ -f "$DOTFILES_DIR/macos/aerospace/switch-input-source.swift" ]; then
 	mkdir -p "$HOME/.local/bin"

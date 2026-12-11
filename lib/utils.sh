@@ -82,9 +82,6 @@ fi
 
 ARCH=$(uname -m)
 
-# Source pluggable host package manager adapter
-source "$(dirname "${BASH_SOURCE[0]}")/host_pkg.sh"
-
 # --- Command Check ---
 command_exists() {
 	command -v "$1" &>/dev/null
@@ -201,6 +198,12 @@ clone_or_pull() {
 }
 
 # --- Environment Base Initializer ---
+ensure_prerequisites() {
+	if ! command_exists mise; then
+		error "Missing prerequisite: mise (install: curl https://mise.jdx.dev/install.sh | sh)"
+	fi
+}
+
 ensure_base_ready() {
 	[ "${DOTFILES_BASE_READY:-0}" = "1" ] && return 0
 

@@ -32,8 +32,6 @@ load_active_modules() {
 			line=$(echo "$line" | xargs)
 			[ -n "$line" ] && ACTIVE_MODULES+=("$line")
 		done <"$DOTFILES_DIR/.active_modules"
-	else
-		ACTIVE_MODULES=("${DEFAULT_ACTIVE_MODULES[@]}")
 	fi
 }
 
@@ -101,8 +99,12 @@ sync_base() {
 
 	ensure_base_ready
 
-	log_action "Resolving" "node, uv, python, bun, usage (mise)"
-	run_task "Mise base tools" mise install node uv python bun usage
+	local tools
+	tools=$(get_mise_tools "base")
+	if [ -n "$tools" ]; then
+		log_action "Resolving" "$tools (mise)"
+		run_task "Mise base tools" mise install $tools
+	fi
 
 	if ! command_exists poetry; then
 		log_action "Installing" "poetry (uv tool)"
@@ -121,16 +123,18 @@ sync_core() {
 	start_time=$(date +%s)
 	log_module_start "core" "utilities"
 
-	log_action "Resolving" "core CLI tools (mise)"
-	run_task "Mise core tools" mise install fzf ripgrep fastfetch starship tlrc typst github:pamburus/hl
+	local tools
+	tools=$(get_mise_tools "core")
+	if [ -n "$tools" ]; then
+		log_action "Resolving" "$tools (mise)"
+		run_task "Mise core tools" mise install $tools
+	fi
 
-	log_action "Resolving" "core host packages (packages.psv)"
-	host_install_module "core"
-
-	# Ensure visidata has data-science dependencies injected
-	if command_exists vd || command_exists visidata; then
-		log_action "Configuring" "visidata data-science plugins"
-		run_task "Visidata plugins" uv tool install --with pandas,numpy,pyarrow,pytz visidata --force
+	local pkgs
+	pkgs=$(get_bootstrap_packages "core")
+	if [ -n "$pkgs" ]; then
+		log_action "Resolving" "$pkgs (system packages)"
+		run_task "Apply core packages" mise bootstrap packages apply
 	fi
 
 	local end_time
@@ -146,7 +150,7 @@ sync_module() {
 
 	log_module_start "$mod"
 
-	# Step 1: Resolve Mise Tool
+	# Step 1: Resolve Mise Tools dynamically from mise/config.toml
 	local mise_tools
 	mise_tools=$(get_mise_tools "$mod")
 	if [ -n "$mise_tools" ]; then
@@ -156,8 +160,13 @@ sync_module() {
 		done
 	fi
 
-	# Step 2: Resolve Host Dependencies from packages.psv
-	host_install_module "$mod"
+	# Step 2: Resolve Bootstrap Packages dynamically from mise/config.toml
+	local bootstrap_pkgs
+	bootstrap_pkgs=$(get_bootstrap_packages "$mod")
+	if [ -n "$bootstrap_pkgs" ]; then
+		log_action "Resolving" "$bootstrap_pkgs (system packages)"
+		run_task "Apply $mod packages" mise bootstrap packages apply
+	fi
 
 	# Step 3: Run Subsystem Configuration Setup
 	local setup_script=""

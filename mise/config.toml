@@ -1,32 +1,21 @@
 [tools]
-# ==========================================
 # Module: base (Foundation Runtimes)
-# ==========================================
 node = "lts"
 uv = "latest"
 python = "latest"
 bun = "latest"
 usage = "latest"
 
-# ==========================================
 # Module: core (Universal CLI Utilities)
-# ==========================================
-# Terminal shell
 fastfetch = "latest"
 starship = "latest"
 tlrc = "latest"
-
-# Navigation
 fzf = "latest"
 ripgrep = "latest"
 "github:pamburus/hl" = "latest"
-
-# Document writing
+"pipx:visidata" = { version = "latest", with = ["pandas", "numpy", "pyarrow", "pytz"] }
 typst = "latest"
 
-# ==========================================
-# Subsystems
-# ==========================================
 # Module: git
 gh = "latest"
 lazygit = "latest"
@@ -47,10 +36,35 @@ tmux = "latest"
 # Module: fnox
 fnox = { version = "latest", workflow = "release.yml" }
 
-# Module: agents
-claude = "latest"
-opencode = "latest"
+# Module: pi
 "npm:@earendil-works/pi-coding-agent" = "latest"
+
+# Module: claude
+claude = "latest"
+
+# Module: opencode
+opencode = "latest"
+
+[bootstrap.packages]
+# Module: core
+"brew:rbw" = "latest"
+"brew:btop" = "latest"
+
+# Module: zsh
+"brew-cask:font-hack-nerd-font" = "latest"
+
+# Module: ghostty
+"brew-cask:ghostty" = "latest"
+
+# Module: vscode
+"brew-cask:visual-studio-code" = "latest"
+
+# Module: macos
+"brew:FelixKratz/formulae/borders" = "latest"
+"brew-cask:karabiner-elements" = "latest"
+
+# Module: docker
+"brew:colima" = "latest"
 
 [settings]
 trusted_config_paths = ["~/dev"]
