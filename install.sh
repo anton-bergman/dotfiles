@@ -95,45 +95,6 @@ print(" ".join(tools))
 ' "$mod"
 }
 
-get_bootstrap_packages() {
-	local mod="$1"
-	python3 -c '
-import sys, re
-
-target_mod = sys.argv[1]
-with open("'"$DOTFILES_DIR"'/mise/config.toml") as f:
-    lines = f.readlines()
-
-in_bootstrap = False
-current_mod = ""
-pkgs = []
-
-for line in lines:
-    raw = line.strip()
-    if raw.startswith("[bootstrap.packages]"):
-        in_bootstrap = True
-        continue
-    elif raw.startswith("["):
-        in_bootstrap = False
-        continue
-
-    if not in_bootstrap:
-        continue
-
-    if raw.startswith("# Module:"):
-        m = re.search(r"# Module:\s*([a-zA-Z0-9_-]+)", raw)
-        if m:
-            current_mod = m.group(1)
-        continue
-
-    if current_mod == target_mod and "=" in raw and not raw.startswith("#"):
-        key = raw.split("=")[0].strip().strip("\"")
-        pkgs.append(key)
-
-print(" ".join(pkgs))
-' "$mod"
-}
-
 get_module_description() {
 	case "$1" in
 	base) echo "Foundation language runtimes & engines (node, python, uv, bun, poetry)" ;;

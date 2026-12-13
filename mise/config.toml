@@ -1,3 +1,5 @@
+min_version = "2026.11.6"
+
 [tools]
 # Module: base (Foundation Runtimes)
 node = "lts"
@@ -5,6 +7,7 @@ uv = "latest"
 python = "latest"
 bun = "latest"
 usage = "latest"
+rust = "latest"
 
 # Module: core (Universal CLI Utilities)
 fastfetch = "latest"
@@ -15,6 +18,7 @@ ripgrep = "latest"
 "github:pamburus/hl" = "latest"
 "pipx:visidata" = { version = "latest", with = ["pandas", "numpy", "pyarrow", "pytz"] }
 typst = "latest"
+"cargo:rbw" = "latest"
 
 # Module: git
 gh = "latest"
@@ -47,24 +51,31 @@ opencode = "latest"
 
 [bootstrap.packages]
 # Module: core
-"brew:rbw" = "latest"
-"brew:btop" = "latest"
+btop = { env = "core" }
+pinentry = { env = "core", names = { apt = "pinentry-curses" } }
 
-# Module: zsh
-"brew-cask:font-hack-nerd-font" = "latest"
-
-# Module: ghostty
-"brew-cask:ghostty" = "latest"
+# Module: zsh (Linux font installed by zsh/setup.sh download)
+"brew-cask:font-hack-nerd-font" = { os = "macos", env = "zsh" }
 
 # Module: vscode
-"brew-cask:visual-studio-code" = "latest"
+"brew-cask:visual-studio-code" = { os = "macos", env = "vscode" }
+"pacman:code" = { os = "linux", env = "vscode" }
+"apt:code" = { os = "linux", env = "vscode" }
 
-# Module: macos
-"brew:FelixKratz/formulae/borders" = "latest"
-"brew-cask:karabiner-elements" = "latest"
+# Module: ghostty (apt installed by ghostty/setup.sh when the package exists)
+"brew-cask:ghostty" = { os = "macos", env = "ghostty" }
+"pacman:ghostty" = { os = "linux", env = "ghostty" }
 
 # Module: docker
-"brew:colima" = "latest"
+"brew:colima" = { os = "macos", env = "docker" }
+
+# Module: macos
+"brew:FelixKratz/formulae/borders" = { os = "macos", env = "macos" }
+"brew-cask:karabiner-elements" = { os = "macos", env = "macos" }
+"brew-cask:nikitabobko/tap/aerospace" = { os = "macos", env = "macos" }
+
+[bootstrap.apt.sources]
+ms-code = { uris = "https://packages.microsoft.com/repos/code", suites = "stable", components = "main", key = "https://packages.microsoft.com/keys/microsoft.asc", fingerprint = "BC528686B50D79E339D3721CEB3E94ADBE1229CF" }
 
 [settings]
 trusted_config_paths = ["~/dev"]

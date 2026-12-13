@@ -118,10 +118,17 @@ sync_base() {
 	log_module_done "base" "$((end_time - start_time))"
 }
 
+apply_bootstrap() {
+	local mod="$1"
+	run_task "Bootstrap packages ($mod)" mise -E "$mod" bootstrap packages apply --update --yes
+}
+
 sync_core() {
 	local start_time
 	start_time=$(date +%s)
 	log_module_start "core" "utilities"
+
+	ensure_base_ready
 
 	local tools
 	tools=$(get_mise_tools "core")
@@ -130,12 +137,7 @@ sync_core() {
 		run_task "Mise core tools" mise install $tools
 	fi
 
-	local pkgs
-	pkgs=$(get_bootstrap_packages "core")
-	if [ -n "$pkgs" ]; then
-		log_action "Resolving" "$pkgs (system packages)"
-		run_task "Apply core packages" mise bootstrap packages apply
-	fi
+	apply_bootstrap "core"
 
 	local end_time
 	end_time=$(date +%s)
@@ -160,13 +162,8 @@ sync_module() {
 		done
 	fi
 
-	# Step 2: Resolve Bootstrap Packages dynamically from mise/config.toml
-	local bootstrap_pkgs
-	bootstrap_pkgs=$(get_bootstrap_packages "$mod")
-	if [ -n "$bootstrap_pkgs" ]; then
-		log_action "Resolving" "$bootstrap_pkgs (system packages)"
-		run_task "Apply $mod packages" mise bootstrap packages apply
-	fi
+	# Step 2: Apply module bootstrap packages (env-scoped)
+	apply_bootstrap "$mod"
 
 	# Step 3: Run Subsystem Configuration Setup
 	local setup_script=""
@@ -198,12 +195,6 @@ upgrade_system() {
 		if [ "$IS_MAC" = true ]; then
 			log_action "Upgrading" "Homebrew formulas & casks..."
 			brew upgrade || true
-		elif [ "$IS_LINUX" = true ]; then
-			log_action "Upgrading" "Linux packages..."
-			case "$DOTFILES_LINUX_PKG_MANAGER" in
-			pacman) sudo pacman -Syu --noconfirm || true ;;
-			apt) sudo apt update && sudo apt upgrade -y || true ;;
-			esac
 		fi
 
 		if command_exists uv; then
@@ -236,7 +227,7 @@ upgrade_system() {
 			done
 		fi
 
-		host_upgrade_module "$mod"
+		run_task "Upgrade $mod system packages" mise -E "$mod" bootstrap packages upgrade
 
 		export DOTFILES_DO_UPGRADE=true
 		sync_module "$mod"

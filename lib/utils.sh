@@ -202,6 +202,12 @@ ensure_prerequisites() {
 	if ! command_exists mise; then
 		error "Missing prerequisite: mise (install: curl https://mise.jdx.dev/install.sh | sh)"
 	fi
+	if [ "$IS_MAC" = true ] && ! command_exists brew; then
+		log_warn "brew not found; macOS system packages will be skipped (install: https://brew.sh)"
+	fi
+	if [ "$IS_LINUX" = true ] && ! command_exists apt-get && ! command_exists pacman; then
+		log_warn "no apt-get or pacman found; system packages will be skipped"
+	fi
 }
 
 ensure_base_ready() {
