@@ -47,7 +47,7 @@ Everything runs through `./install.sh`:
 ./install.sh upgrade nvim     # Upgrade only Neovim and its C-libraries
 ./install.sh upgrade agents   # Upgrade all AI agent harnesses
 
-# See what's active, dormant or available
+# See what modules are available
 ./install.sh list
 ```
 

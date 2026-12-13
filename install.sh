@@ -21,12 +21,12 @@ ACTIVE_MODULES=(
 	tmux
 	nvim
 	docker
-	ghostty
 	fnox
 	pi
 )
 
 INACTIVE_MODULES=(
+	ghostty
 	claude
 	opencode
 	vscode

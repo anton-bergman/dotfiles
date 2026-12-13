@@ -75,7 +75,7 @@ list_modules() {
 		printf "  ${GREEN}+${NC} %-14s %s\n" "$mod" "$(get_module_description "$mod")"
 	done
 
-	echo -e "\n${BOLD}Dormant Modules (Available via ./install.sh <module>):${NC}"
+	echo -e "\n${BOLD}Inactive Modules (Available via ./install.sh <module>):${NC}"
 	for mod in "${MODULES[@]}"; do
 		[ "$mod" = "base" ] || [ "$mod" = "core" ] && continue
 		if ! contains_element "$mod" "${ACTIVE_MODULES[@]}"; then
