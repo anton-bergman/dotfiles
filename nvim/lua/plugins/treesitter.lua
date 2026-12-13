@@ -11,6 +11,7 @@ return {
 
 		-- Install core parsers
 		ts.install({
+			"bash",
 			"c",
 			"lua",
 			"python",
@@ -21,6 +22,9 @@ return {
 			"markdown",
 			"markdown_inline",
 			"typst",
+			"toml",
+			"json",
+			"yaml",
 		})
 
 		-- Enable Treesitter highlighting globally for all supported filetypes
@@ -28,7 +32,8 @@ return {
 			callback = function(args)
 				local ft = vim.bo[args.buf].filetype
 				-- Ignore common special filetypes that shouldn't have TS
-				if ft == "TelescopePrompt" or ft == "NvimTree" or ft == "lazy" or ft == "mason" then
+				if ft == "TelescopePrompt" or ft == "NvimTree" or ft == "lazy" or ft == "mason" or ft == "tmux" then
+					vim.bo[args.buf].syntax = ft
 					return
 				end
 
