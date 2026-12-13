@@ -19,6 +19,7 @@ ripgrep = "latest"
 "pipx:visidata" = { version = "latest", with = ["pandas", "numpy", "pyarrow", "pytz"] }
 typst = "latest"
 "cargo:rbw" = "latest"
+"aqua:dundee/gdu" = "latest"
 
 # Module: git
 gh = "latest"
