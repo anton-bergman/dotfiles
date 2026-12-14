@@ -38,8 +38,8 @@ Emit a high-density, structured review adhering strictly to the sections below:
 
 ### Vulnerability & Blindspot Matrix
 
-| Severity                     | Component                | Risk / Failure Mode     | Concrete Remediation       |
-| :--------------------------- | :----------------------- | :---------------------- | :------------------------- |
+| Severity | Component | Risk / Failure Mode | Concrete Remediation |
+| :--- | :--- | :--- | :--- |
 | **High** / **Med** / **Low** | `path/to/file` or symbol | What will break and why | Exact change to prevent it |
 
 ### Scope & YAGNI Pruning (What to Cut)

@@ -26,13 +26,17 @@ Draft or refresh a Pull Request title and description that orients a reviewer in
    - Check `git log -n 8 --oneline` for the repo's title style (`<Verb> <what>` vs. Conventional Commits `feat(scope): <what>`) and check for `.github/pull_request_template.md` (or `.github/PULL_REQUEST_TEMPLATE/`).
 2. **Extract the True Net Diff:**
    - **Local workspace (committed, staged, unstaged, or mixed):** Diff merge-base directly against the working tree so committed and uncommitted edits unify in one view, then read any untracked source/test files:
+
      ```bash
      git diff "$(git merge-base <base> HEAD)" --stat
      git diff "$(git merge-base <base> HEAD)"
      git ls-files --others --exclude-standard
      ```
+
      _Scope guard:_ If `git status --short` mixes unrelated local scratch/config edits with the feature (or the user asked for staged changes only), scope to `git diff --cached` or ask which files belong in the PR.
+
    - **Remote / unchecked-out target:** Inspect via `gh pr diff <target>` or `git diff <base>...origin/<branch>` without switching branches.
+
    - **Existing PR refresh:** Read the existing `title` and `body`, preserve valid ticket links and human-authored checklists, drop incremental changelog sediment ("also added", "updated after review"), and describe the **current full net state** as if written fresh.
 
 ### 2. Reconstruct Intent, Blast Radius & Missing Facts
@@ -52,12 +56,12 @@ Measure net logic lines changed (ignoring lockfiles, snapshots, renames, generat
 
 **Size gates the _How_, never a non-obvious _Why_.** A 2-line race-condition fix earns a full root-cause paragraph; a 40-line mechanical config change earns two sentences total. If the repo has a PR template, satisfy its required sections concisely at the matching depth; otherwise scale structure by tier:
 
-| Tier       | Net Logic Lines         | Structure & Depth                                                                                                                                                                                                             |
-| :--------- | :---------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Micro**  | `< 50` (1 concern)      | 1–4 sentences of plain prose (`Why` + 1-sentence `How` + ticket ref). Zero headings, zero fluff.                                                                                                                              |
-| **Small**  | `50–250`                | Tight `Why` + concise `How` (short paragraph or 2–3 mechanism bullets) + ticket ref. Bold lead-ins at most; avoid `##` headings.                                                                                              |
-| **Medium** | `250–800`               | `Why` + `How` + only earned supporting sections (`Verification`, `Rollout & Risk`, or `Reviewer Focus`).                                                                                                                      |
-| **Large**  | `> 800` or multi-domain | Up to 4 `##` sections (`Why`, `Architecture / How`, `Verification & Rollout`, `Reviewer Focus` / `Follow-ups`). Add a compact 4-space indented call/state/data-flow sketch only when it clarifies topology faster than prose. |
+| Tier | Net Logic Lines | Structure & Depth |
+| :--- | :--- | :--- |
+| **Micro** | `< 50` (1 concern) | 1–4 sentences of plain prose (`Why` + 1-sentence `How` + ticket ref). Zero headings, zero fluff. |
+| **Small** | `50–250` | Tight `Why` + concise `How` (short paragraph or 2–3 mechanism bullets) + ticket ref. Bold lead-ins at most; avoid `##` headings. |
+| **Medium** | `250–800` | `Why` + `How` + only earned supporting sections (`Verification`, `Rollout & Risk`, or `Reviewer Focus`). |
+| **Large** | `> 800` or multi-domain | Up to 4 `##` sections (`Why`, `Architecture / How`, `Verification & Rollout`, `Reviewer Focus` / `Follow-ups`). Add a compact 4-space indented call/state/data-flow sketch only when it clarifies topology faster than prose. |
 
 Adapt emphasis to the change archetype:
 

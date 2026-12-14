@@ -46,9 +46,9 @@ Emit the plan directly in chat using this exact markdown structure:
 
 ### 2. File Modification Inventory
 
-| File Path          | Action (`Modify` / `Create` / `Delete`) | Target Symbols & Anchors                      |
-| :----------------- | :-------------------------------------- | :-------------------------------------------- |
-| `path/to/file.ext` | Modify                                  | `function_name(arg: Type)` (verified in file) |
+| File Path | Action (`Modify` / `Create` / `Delete`) | Target Symbols & Anchors |
+| :--- | :--- | :--- |
+| `path/to/file.ext` | Modify | `function_name(arg: Type)` (verified in file) |
 
 ### 3. Phased Execution Sequence
 

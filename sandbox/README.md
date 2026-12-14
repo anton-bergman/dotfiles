@@ -40,13 +40,13 @@ _(Launching outside your perimeter starts in `$HOME` on the container volume; yo
 
 Two enforcement layers: **Docker runtime** (`compose.yaml`: mounts, `cap_drop: ALL`, `no-new-privileges`, 6 GB RAM / 4096 PIDs, `internal: true` network) and **Gateway proxy** (`proxy/addon.py`: HTTP inspection, secret injection, read-only rules).
 
-| Surface        | Allowed                                                                                                                                            | Blocked (`403` / Kernel)                                                                                                                                                                           |
-| :------------- | :------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Filesystem** | Paths in `perimeter.conf` (`~/dev:rw`, `~/playground:rw`); dotfiles `:ro`.                                                                         | `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.mcp-auth`, host auth caches, Docker socket.                                                                                                                    |
-| **API Routes** | Hosts in `routes.json` (keys injected on wire).                                                                                                    | Paths matching `blocked_prefixes`.                                                                                                                                                                 |
-| **GitHub**     | Read-only REST, read-only GraphQL (`POST /graphql` without `mutation`), `git clone`/`fetch`.                                                       | All remote writes (`git push`, mutating REST/GraphQL) and SSH remotes.                                                                                                                             |
-| **AWS**        | Read-only actions (`Describe*`, `List*`, `Get*`, `Query`, `Scan`, etc.) on `AWS_ALLOWED_SERVICES` (`proxy/addon.py`), re-signed via SigV4/S3SigV4. | Writes, `ssm`, `secretsmanager`, user-hosted subdomains (`.compute.`, `.elb.`, `.execute-api.`), and secret reads (`GetSecretValue`, `GetParameter*`, `GetSessionToken`, `GetAuthorizationToken`). |
-| **Egress**     | `hybrid` (default): `GET`/`HEAD`/`OPTIONS` anywhere + `allowlist.conf`. `strict`: `allowlist.conf` only.                                           | Unlisted `POST`/`PUT`/`PATCH`/`DELETE` (`hybrid`), all unlisted hosts (`strict`), and direct non-proxy traffic.                                                                                    |
+| Surface | Allowed | Blocked (`403` / Kernel) |
+| :--- | :--- | :--- |
+| **Filesystem** | Paths in `perimeter.conf` (`~/dev:rw`, `~/playground:rw`, `~/dotfiles:rw`, `~/dotfiles/sandbox:ro`). | `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.mcp-auth`, host auth caches, Docker socket. |
+| **API Routes** | Hosts in `routes.json` (keys injected on wire). | Paths matching `blocked_prefixes`. |
+| **GitHub** | Read-only REST, read-only GraphQL (`POST /graphql` without `mutation`), `git clone`/`fetch`. | All remote writes (`git push`, mutating REST/GraphQL) and SSH remotes. |
+| **AWS** | Read-only actions (`Describe*`, `List*`, `Get*`, `Query`, `Scan`, etc.) on `AWS_ALLOWED_SERVICES` (`proxy/addon.py`), re-signed via SigV4/S3SigV4. | Writes, `ssm`, `secretsmanager`, user-hosted subdomains (`.compute.`, `.elb.`, `.execute-api.`), and secret reads (`GetSecretValue`, `GetParameter*`, `GetSessionToken`, `GetAuthorizationToken`). |
+| **Egress** | `hybrid` (default): `GET`/`HEAD`/`OPTIONS` anywhere + `allowlist.conf`. `strict`: `allowlist.conf` only. | Unlisted `POST`/`PUT`/`PATCH`/`DELETE` (`hybrid`), all unlisted hosts (`strict`), and direct non-proxy traffic. |
 
 ---
 
