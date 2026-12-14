@@ -139,6 +139,10 @@ sync_core() {
 
 	apply_bootstrap "core"
 
+	if [ -f "$DOTFILES_DIR/core/setup.sh" ]; then
+		run_task "Configure core" "$DOTFILES_DIR/core/setup.sh"
+	fi
+
 	local end_time
 	end_time=$(date +%s)
 	log_module_done "core" "$((end_time - start_time))"

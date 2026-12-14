@@ -1,0 +1,14 @@
+# Global configuration for rumdl Markdown linter and formatter
+
+[global]
+disable = [
+  "MD013", # Allow long lines without artificial hard-wrapping
+  "MD033", # Allow inline HTML (<details>, <summary>, <kbd>, <img>)
+  "MD041", # Allow documents to start with badges/frontmatter before H1
+]
+extend-enable = ["MD060"]
+respect-gitignore = true
+
+[MD060]
+enabled = true
+style = "compact"

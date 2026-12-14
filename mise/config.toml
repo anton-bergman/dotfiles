@@ -9,17 +9,29 @@ bun = "latest"
 usage = "latest"
 rust = "latest"
 
-# Module: core (Universal CLI Utilities)
+# Module: core
+# Universal CLI Utilities
 fastfetch = "latest"
 starship = "latest"
 tlrc = "latest"
 fzf = "latest"
 ripgrep = "latest"
 "github:pamburus/hl" = "latest"
-"pipx:visidata" = { version = "latest", with = ["pandas", "numpy", "pyarrow", "pytz"] }
+"pypi:visidata" = { version = "latest", with = ["pandas", "numpy", "pyarrow", "pytz"] }
 typst = "latest"
 "cargo:rbw" = "latest"
 "aqua:dundee/gdu" = "latest"
+
+# Code Linters & Formatters
+"aqua:rvben/rumdl" = "latest"
+"npm:oxlint" = "latest"
+"npm:oxfmt" = "latest"
+taplo = "latest"
+stylua = "latest"
+shfmt = "latest"
+ruff = "latest"
+typstyle = "latest"
+"pypi:sqlfluff" = "latest"
 
 # Module: git
 gh = "latest"
