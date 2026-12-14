@@ -31,6 +31,14 @@
         "x-litellm-api-key": "Bearer ${SELLPY_AI_GATEWAY_KEY}",
         "x-mcp-servers": "Redash"
       }
+    },
+    "AWS_readonly": {
+      "type": "http",
+      "url": "https://ai-gateway.sellpy.net/mcp",
+      "headers": {
+        "x-litellm-api-key": "Bearer ${SELLPY_AI_GATEWAY_KEY}",
+        "x-mcp-servers": "AWS_readonly"
+      }
     }
   }
 }

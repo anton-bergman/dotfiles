@@ -60,8 +60,7 @@ services:
     volumes:
       - sandbox-home:${HOME}
       - proxy-ca:/mitmproxy-ca:ro
-      # Host dotfiles & agent configs mounted read-only (directory mounts only)
-      - ${HOME}/dotfiles:${HOME}/dotfiles:ro
+
       - ${HOME}/.config/agents:${HOME}/.config/agents:ro
       - ${HOME}/.pi/agent/generated:${HOME}/.pi/agent/generated:ro
       - ${HOME}/.pi/agent/skills:${HOME}/.pi/agent/skills:ro
