@@ -20,7 +20,8 @@ ms-vscode.cpptools-themes
 dbaeumer.vscode-eslint
 dsznajder.es7-react-js-snippets
 yoavbls.pretty-ts-errors
-esbenp.prettier-vscode
+oxc.oxc-vscode
+rvben.rumdl
 
 # =========================
 # Jupyter Notebooks

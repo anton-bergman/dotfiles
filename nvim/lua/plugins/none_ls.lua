@@ -12,7 +12,6 @@ return {
 		mason_null_ls.setup({
 			ensure_installed = {
 				"stylua",
-				"prettier",
 				"shfmt",
 				"typstyle",
 				"sqlfluff", -- BigQuery-compatible SQL formatter & linter
@@ -26,25 +25,6 @@ return {
 
 				-- Lua
 				null_ls.builtins.formatting.stylua,
-
-				-- Prettier for web/config files
-				null_ls.builtins.formatting.prettier.with({
-					filetypes = {
-						"javascript",
-						"javascriptreact",
-						"typescript",
-						"typescriptreact",
-						"css",
-						"scss",
-						"html",
-						"json",
-						"jsonc",
-						"yaml",
-						"markdown",
-						"markdown.mdx",
-						"graphql",
-					},
-				}),
 
 				-- Shell scripts
 				null_ls.builtins.formatting.shfmt.with({

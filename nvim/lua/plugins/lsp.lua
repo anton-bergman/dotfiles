@@ -23,6 +23,9 @@ return {
 					"taplo",
 					"dockerls",
 					"tinymist",
+					"rumdl",
+					"oxlint",
+					"oxfmt",
 				},
 			})
 		end,
@@ -38,7 +41,44 @@ return {
 				severity_sort = true, -- Sort diagnostics by severity
 			})
 
-			-- Get the list of servers to install from mason-lspconfig
+			-- Configure TypeScript compiler without formatting collision
+			vim.lsp.config("ts_ls", {
+				on_attach = function(client)
+					client.server_capabilities.documentFormattingProvider = false
+				end,
+			})
+
+			-- Configure rumdl for Markdown
+			vim.lsp.config("rumdl", {})
+
+			-- Configure oxlint for JS/TS lint diagnostics
+			vim.lsp.config("oxlint", {
+				root_markers = { ".oxlintrc.json", ".oxlintrc.jsonc", "package.json", ".git" },
+			})
+
+			-- Configure oxfmt for JS/TS/JSON/YAML formatting (exclude markdown & toml)
+			vim.lsp.config("oxfmt", {
+				root_markers = { ".oxfmtrc.json", ".oxfmtrc.jsonc", "package.json", ".git" },
+				filetypes = {
+					"javascript",
+					"javascriptreact",
+					"typescript",
+					"typescriptreact",
+					"json",
+					"jsonc",
+					"json5",
+					"yaml",
+					"html",
+					"vue",
+					"handlebars",
+					"css",
+					"scss",
+					"less",
+					"graphql",
+				},
+			})
+
+			-- Enable servers installed via mason-lspconfig
 			local servers = require("mason-lspconfig").get_installed_servers()
 			vim.lsp.enable(servers)
 

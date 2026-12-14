@@ -108,8 +108,12 @@
   "vsintellicode.modify.editor.suggestSelection": "automaticallyOverrodeDefaultValue",
   "editor.formatOnSave": false,
   "editor.inertialScroll": true,
-  "editor.defaultFormatter": "esbenp.prettier-vscode",
+  "editor.defaultFormatter": "oxc.oxc-vscode",
   "editor.codeActionsOnSave": {},
+
+  "[markdown]": {
+    "editor.defaultFormatter": "rvben.rumdl"
+  },
 
   // =========================
   // Git
