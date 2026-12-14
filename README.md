@@ -22,10 +22,16 @@ On a fresh machine, clone the repository into your home directory:
 
 ```bash
 git clone https://github.com/anton-bergman/dotfiles.git ~/dotfiles
-cd ~/dotfiles && ./install.sh
+cd ~/dotfiles && ./install.sh   # macOS
+sudo -v && ./install.sh         # Linux (apt/pacman need root)
 ```
 
 `./install.sh` verifies prerequisites. If **Mise** or **Homebrew** (macOS) are missing, it prompts to install them automatically before provisioning.
+
+> **Linux:** `apt`/`pacman` packages install system-wide, so the run needs root.
+> `sudo -v` caches your password once and the script's internal `sudo` calls
+> then succeed without re-prompting. For headless/automated provisioning, set
+> up passwordless sudo for `apt-get`/`pacman` instead.
 
 ---
 
