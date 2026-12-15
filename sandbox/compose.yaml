@@ -31,7 +31,8 @@ services:
       SANDBOX_ROUTES_OVERRIDE_FILE: /run/sandbox/config/routes.json
       SANDBOX_MCP_CONFIG_FILE: /run/sandbox/agents/mcp.json
       SANDBOX_MCP_AUTH_DIR: /run/sandbox/mcp-auth
-      SANDBOX_EGRESS_MODE: ${SANDBOX_EGRESS_MODE:-hybrid}
+      SANDBOX_EGRESS_MODE_FILE: /run/sandbox/config/egress_mode
+      SANDBOX_EGRESS_MODE: ${SANDBOX_EGRESS_MODE:-read}
 
   sandbox:
     build:

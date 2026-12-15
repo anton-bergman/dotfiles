@@ -21,6 +21,7 @@ from mitmproxy import http
 T = TypeVar("T")
 
 DEFAULT_AWS_CREDS_FILE = Path(os.environ.get("SANDBOX_AWS_CREDS_FILE", "/run/sandbox/config/aws_creds.json"))
+DEFAULT_EGRESS_MODE_FILE = Path(os.environ.get("SANDBOX_EGRESS_MODE_FILE", "/run/sandbox/config/egress_mode"))
 DEFAULT_ALLOWLIST_DEFAULT_FILE = Path(
     os.environ.get("SANDBOX_ALLOWLIST_DEFAULT_FILE", "/run/sandbox/repo/allowlist.conf")
 )
@@ -35,7 +36,7 @@ DEFAULT_ROUTES_OVERRIDE_FILE = Path(
 )
 DEFAULT_MCP_CONFIG_FILE = Path(os.environ.get("SANDBOX_MCP_CONFIG_FILE", "/run/sandbox/agents/mcp.json"))
 DEFAULT_MCP_AUTH_DIR = Path(os.environ.get("SANDBOX_MCP_AUTH_DIR", "/run/sandbox/mcp-auth"))
-DEFAULT_EGRESS_MODE = os.environ.get("SANDBOX_EGRESS_MODE", "hybrid").strip().lower()
+DEFAULT_EGRESS_MODE = os.environ.get("SANDBOX_EGRESS_MODE", "read").strip().lower()
 
 BUILTIN_ALLOWED_HOSTS = frozenset({"github.com", "api.github.com"})
 
@@ -214,6 +215,7 @@ class SandboxGateway:
         self,
         *,
         aws_creds_file: Path | None = None,
+        egress_mode_file: Path | None = None,
         allowlist_default_file: Path | None = None,
         allowlist_override_file: Path | None = None,
         routes_default_file: Path | None = None,
@@ -226,6 +228,11 @@ class SandboxGateway:
             default=aws_creds_file or DEFAULT_AWS_CREDS_FILE,
             parser=_parse_json_dict,
             empty={},
+        )
+        self._egress_mode_file = _CachedFile(
+            default=egress_mode_file or DEFAULT_EGRESS_MODE_FILE,
+            parser=lambda raw: raw.strip().lower(),
+            empty="",
         )
         self._allowlist = _CachedFile(
             default=allowlist_default_file or DEFAULT_ALLOWLIST_DEFAULT_FILE,
@@ -248,6 +255,14 @@ class SandboxGateway:
         self._mcp_token_cache: dict[str, tuple[float, str]] = {}
         self._egress_mode = (egress_mode or DEFAULT_EGRESS_MODE).strip().lower()
 
+    def _get_effective_egress_mode(self) -> str:
+        mode = self._egress_mode_file.get() or self._egress_mode
+        # Normalize legacy names: hybrid -> read, strict -> allowlist
+        if mode in ("read", "hybrid"):
+            return "read"
+        if mode in ("allowlist", "strict"):
+            return "allowlist"
+        return "read"
     def _load_mcp_token(self, url_hash: str) -> str:
         if not self._mcp_auth_dir.exists():
             return ""
@@ -443,14 +458,26 @@ class SandboxGateway:
             self._deny(flow, reason)
             return
 
-        profile = placeholder_key.removeprefix("profile:") if placeholder_key.startswith("profile:") else "default"
-        profile_creds = self._aws_creds.get().get(profile)
-        if not isinstance(profile_creds, dict):
+        all_creds = self._aws_creds.get()
+        if not all_creds:
             self._deny(
                 flow,
-                f"AWS profile '{profile}' has no active credentials on gateway (run: sandbox aws-refresh {profile})",
+                "AWS forwarding is disabled on gateway. Run 'sandbox aws on [profile]' on host to enable.",
             )
             return
+
+        profile = placeholder_key.removeprefix("profile:") if placeholder_key.startswith("profile:") else "default"
+        # Support single-profile mapping: if requested profile is default or not found, fall back to the single loaded profile
+        profile_creds = all_creds.get(profile)
+        if not isinstance(profile_creds, dict):
+            if len(all_creds) == 1:
+                profile_creds = next(iter(all_creds.values()))
+            else:
+                self._deny(
+                    flow,
+                    f"AWS profile '{profile}' has no active credentials on gateway (run: sandbox aws on {profile})",
+                )
+                return
 
         creds = Credentials(
             access_key=profile_creds["AccessKeyId"],
@@ -500,7 +527,8 @@ class SandboxGateway:
             self._handle_mcp_oauth(flow, host, mcp_hosts[host])
         elif not self._is_host_allowlisted(host, routes, mcp_hosts):
             method = flow.request.method.upper()
-            if self._egress_mode == "strict":
+            effective_mode = self._get_effective_egress_mode()
+            if effective_mode == "allowlist":
                 self._deny(flow, f"host not allowlisted: {host}")
             elif method not in ("GET", "HEAD", "OPTIONS"):
                 self._deny(flow, f"write method {method} blocked on unlisted host: {host}")

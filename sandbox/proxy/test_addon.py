@@ -107,8 +107,8 @@ def _make_gateway(
     )
 
 
-def test_egress_hybrid_allows_get_and_blocks_post_on_unlisted_host(tmp_path: Path) -> None:
-    gw = _make_gateway(tmp_path, egress_mode="hybrid", allowlist_lines=["pypi.org"])
+def test_egress_read_allows_get_and_blocks_post_on_unlisted_host(tmp_path: Path) -> None:
+    gw = _make_gateway(tmp_path, egress_mode="read", allowlist_lines=["pypi.org"])
 
     get_flow = _make_flow(host="docs.python.org", method="GET", path="/3/")
     gw.request(get_flow)
@@ -124,8 +124,8 @@ def test_egress_hybrid_allows_get_and_blocks_post_on_unlisted_host(tmp_path: Pat
     assert allowed_post.response is None
 
 
-def test_egress_strict_blocks_unlisted_get_and_allows_allowlisted_suffix(tmp_path: Path) -> None:
-    gw = _make_gateway(tmp_path, egress_mode="strict", allowlist_lines=[".pythonhosted.org"])
+def test_egress_allowlist_blocks_unlisted_get_and_allows_allowlisted_suffix(tmp_path: Path) -> None:
+    gw = _make_gateway(tmp_path, egress_mode="allowlist", allowlist_lines=[".pythonhosted.org"])
 
     blocked = _make_flow(host="docs.python.org", method="GET", path="/3/")
     gw.request(blocked)

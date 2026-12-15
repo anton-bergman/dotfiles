@@ -6,6 +6,7 @@ SANDBOX_DIR="$DOTFILES_DIR/sandbox"
 SANDBOX_CONFIG_DIR="$HOME/.config/sandbox"
 PERIMETER_COMPOSE="$SANDBOX_CONFIG_DIR/compose.perimeter.yaml"
 AWS_CREDS_FILE="$SANDBOX_CONFIG_DIR/aws_creds.json"
+EGRESS_MODE_FILE="$SANDBOX_CONFIG_DIR/egress_mode"
 CONTAINER_NAME="sandbox-agent"
 
 COLIMA_CPU="${SANDBOX_COLIMA_CPU:-4}"
@@ -28,6 +29,9 @@ mkdir -p "$SANDBOX_CONFIG_DIR"
 if [ ! -f "$AWS_CREDS_FILE" ]; then
 	printf '{}\n' >"$AWS_CREDS_FILE"
 	chmod 600 "$AWS_CREDS_FILE"
+fi
+if [ ! -f "$EGRESS_MODE_FILE" ]; then
+	printf 'read\n' >"$EGRESS_MODE_FILE"
 fi
 
 active_config_file() {
@@ -154,50 +158,105 @@ with open(out_path, "w", encoding="utf-8") as f:
 PYEOF
 }
 
-refresh_aws_profiles() {
-	if [ $# -eq 0 ]; then
-		return 0
-	fi
-	if ! command -v aws >/dev/null 2>&1; then
-		echo "Warning: aws CLI not found on host; skipping AWS credential export." >&2
-		return 0
-	fi
+# --- AWS & Egress Command Handlers ---
+aws_cmd() {
+	local action="${1:-status}"
+	shift || true
 
-	for profile in "$@"; do
+	case "$action" in
+	on)
+		local profile="${1:-default}"
+		if ! command -v aws >/dev/null 2>&1; then
+			echo "Error: aws CLI not found on host." >&2
+			exit 1
+		fi
+		echo "Exporting credentials for AWS profile '$profile'..."
 		local raw_json
 		if ! raw_json=$(aws configure export-credentials --profile "$profile" --format process 2>/dev/null); then
-			echo "Warning: could not export AWS credentials for profile '$profile' (try: aws sso login --profile $profile)" >&2
-			continue
+			echo "Error: Could not export credentials for profile '$profile'." >&2
+			echo "Run 'aws sso login --profile $profile' on host and retry." >&2
+			exit 1
 		fi
+
 		python3 - "$AWS_CREDS_FILE" "$profile" "$raw_json" <<'PYEOF'
-import json
-import os
-import sys
-
+import json, os, sys
 creds_file, profile, raw = sys.argv[1], sys.argv[2], sys.argv[3]
-data = {}
-if os.path.exists(creds_file):
-    try:
-        with open(creds_file, encoding="utf-8") as f:
-            data = json.load(f)
-    except Exception:
-        data = {}
+try:
+    parsed = json.loads(raw)
+except Exception as e:
+    sys.exit(f"Failed to parse credentials: {e}")
 
-parsed = json.loads(raw)
-data[profile] = {
-    "AccessKeyId": parsed["AccessKeyId"],
-    "SecretAccessKey": parsed["SecretAccessKey"],
-    "SessionToken": parsed.get("SessionToken", ""),
+# Single active profile model
+data = {
+    profile: {
+        "AccessKeyId": parsed["AccessKeyId"],
+        "SecretAccessKey": parsed["SecretAccessKey"],
+        "SessionToken": parsed.get("SessionToken", ""),
+    }
 }
-
 tmp = creds_file + ".tmp"
 with open(tmp, "w", encoding="utf-8") as f:
     json.dump(data, f, indent=2)
 os.chmod(tmp, 0o600)
 os.replace(tmp, creds_file)
 PYEOF
-		echo "AWS credentials refreshed for profile '$profile'."
-	done
+		echo "AWS forwarding enabled (profile: $profile)."
+		;;
+	off)
+		printf '{}\n' >"$AWS_CREDS_FILE"
+		echo "AWS forwarding disabled."
+		;;
+	status)
+		local active_profile
+		active_profile=$(python3 - "$AWS_CREDS_FILE" <<'PYEOF'
+import json, os, sys
+creds_file = sys.argv[1]
+if os.path.exists(creds_file):
+    try:
+        with open(creds_file, encoding="utf-8") as f:
+            data = json.load(f)
+            if data:
+                print(", ".join(data.keys()))
+    except Exception:
+        pass
+PYEOF
+)
+		if [ -n "$active_profile" ]; then
+			echo "AWS forwarding: enabled (profile: $active_profile)"
+		else
+			echo "AWS forwarding: disabled"
+		fi
+		;;
+	*)
+		echo "Usage: sandbox aws <on [profile] | off | status>" >&2
+		exit 1
+		;;
+	esac
+}
+
+egress_cmd() {
+	local action="${1:-status}"
+	case "$action" in
+	read)
+		printf 'read\n' >"$EGRESS_MODE_FILE"
+		echo "Egress mode set to: read (GET allowed globally, writes restricted to allowlist)"
+		;;
+	allowlist)
+		printf 'allowlist\n' >"$EGRESS_MODE_FILE"
+		echo "Egress mode set to: allowlist (restricted strictly to allowlist.conf)"
+		;;
+	status)
+		local current_mode="read"
+		if [ -f "$EGRESS_MODE_FILE" ]; then
+			current_mode=$(tr -d '[:space:]' <"$EGRESS_MODE_FILE")
+		fi
+		echo "Egress mode: $current_mode"
+		;;
+	*)
+		echo "Usage: sandbox egress <read | allowlist | status>" >&2
+		exit 1
+		;;
+	esac
 }
 
 resolve_host_secrets() {
@@ -271,21 +330,7 @@ PYEOF
 exec_in_sandbox() {
 	local target_cmd="$1"
 	shift
-	local aws_profile=""
-	local cmd_args=()
-
-	while [ $# -gt 0 ]; do
-		case "$1" in
-		--aws)
-			aws_profile="${2:?--aws requires a profile name}"
-			shift 2
-			;;
-		*)
-			cmd_args+=("$1")
-			shift
-			;;
-		esac
-	done
+	local cmd_args=("$@")
 
 	local docker_args=(-it -e "TERM=${TERM:-xterm-256color}" -e "COLORTERM=${COLORTERM:-truecolor}")
 	if [ -n "${TERM_PROGRAM:-}" ]; then
@@ -295,9 +340,6 @@ exec_in_sandbox() {
 	workdir="$(resolve_workdir || true)"
 	if [ -n "$workdir" ]; then
 		docker_args+=(-w "$workdir")
-	fi
-	if [ -n "$aws_profile" ]; then
-		docker_args+=(-e "AWS_ACCESS_KEY_ID=profile:$aws_profile")
 	fi
 
 	if [ ${#cmd_args[@]} -gt 0 ]; then
@@ -413,16 +455,17 @@ usage() {
 Usage: sandbox <command> [options]
 
 Commands:
-  up [--aws-profile <name>...]       Start Colima (if needed), gateway, and sandbox
+  up                                 Start Colima (if needed), gateway, and sandbox
   down                               Stop gateway and sandbox containers
   rebuild                            Rebuild images and recreate containers
-  status                             Show Colima and container status
+  status                             Show Colima, container, and security status
   logs [service]                     Tail container logs (gateway | sandbox)
-  aws-refresh <profile...>           Refresh AWS STS credentials in gateway live
+  aws <on [profile] | off | status>  Control AWS credential forwarding to gateway
+  egress <read | allowlist | status> Control outbound network egress policy
   forward <container_port> [host_p]  Forward a sandbox port to 127.0.0.1 on demand
-  pi [--aws <profile>] [args]        Run pi inside the sandbox (auto-matches $PWD)
-  opencode [--aws <p>] [args]        Run opencode inside the sandbox (auto-matches $PWD)
-  shell [--aws <profile>]            Open an interactive bash shell in the sandbox
+  pi [args]                          Run pi inside the sandbox (auto-matches $PWD)
+  opencode [args]                    Run opencode inside the sandbox (auto-matches $PWD)
+  shell                              Open an interactive bash shell in the sandbox
 EOF
 }
 
@@ -436,25 +479,9 @@ main() {
 
 	case "$subcmd" in
 	up)
-		local aws_profiles=()
-		while [ $# -gt 0 ]; do
-			case "$1" in
-			--aws-profile)
-				aws_profiles+=("${2:?--aws-profile requires a profile name}")
-				shift 2
-				;;
-			*)
-				echo "Unknown option for 'up': $1" >&2
-				exit 1
-				;;
-			esac
-		done
 		ensure_colima
 		generate_perimeter_compose
 		resolve_host_secrets
-		if [ ${#aws_profiles[@]} -gt 0 ]; then
-			refresh_aws_profiles "${aws_profiles[@]}"
-		fi
 		DOCKER_CLI_HINTS=false compose_cmd up -d
 		;;
 	down)
@@ -467,10 +494,76 @@ main() {
 		DOCKER_CLI_HINTS=false compose_cmd up -d --build --force-recreate
 		;;
 	status)
+		# Header: Colima
+		local colima_str="stopped"
 		if [ "$(uname -s)" = "Darwin" ] && command -v colima >/dev/null 2>&1; then
-			colima status || true
+			colima_str=$(colima list --json 2>/dev/null | python3 -c '
+import sys, json
+for line in sys.stdin:
+    line = line.strip()
+    if not line:
+        continue
+    try:
+        d = json.loads(line)
+        if d.get("status") == "Running":
+            cpus = d.get("cpus")
+            mem_bytes = d.get("memory", 0)
+            mem_gb = round(mem_bytes / (1024**3))
+            print(f"running ({cpus} CPU, {mem_gb}GB RAM)")
+            sys.exit(0)
+    except Exception:
+        pass
+print("stopped")
+' 2>/dev/null || echo "stopped")
+		else
+			colima_str="n/a (linux)"
 		fi
-		compose_cmd ps
+		printf "%-9s %s\n" "COLIMA" "$colima_str"
+
+		# Header: Egress
+		local current_egress="read"
+		if [ -f "$EGRESS_MODE_FILE" ]; then
+			current_egress=$(tr -d '[:space:]' <"$EGRESS_MODE_FILE")
+		fi
+		printf "%-9s %s\n" "EGRESS" "$current_egress"
+
+		# Header: AWS
+		local aws_str="disabled"
+		if [ -f "$AWS_CREDS_FILE" ]; then
+			local active_prof
+			active_prof=$(python3 - "$AWS_CREDS_FILE" <<'PYEOF'
+import json, os, sys
+creds_file = sys.argv[1]
+try:
+    with open(creds_file, encoding="utf-8") as f:
+        data = json.load(f)
+        if data:
+            print(", ".join(data.keys()))
+except Exception:
+    pass
+PYEOF
+)
+			if [ -n "$active_prof" ]; then
+				aws_str="enabled (profile: $active_prof)"
+			fi
+		fi
+		printf "%-9s %s\n\n" "AWS" "$aws_str"
+
+		# Containers Table with dynamic pixel-perfect alignment
+		compose_cmd ps --format "{{.Name}}\t{{.Image}}\t{{.CreatedAt}}\t{{.Status}}\t{{.Ports}}" | python3 -c '
+import sys
+rows = [["CONTAINER", "IMAGE", "CREATED", "STATUS", "PORTS"]]
+for line in sys.stdin:
+    if line.strip():
+        parts = line.rstrip("\n").split("\t")
+        created = parts[2].split(" +")[0] if len(parts) > 2 else ""
+        rows.append([parts[0], parts[1], created, parts[3], parts[4] if len(parts) > 4 else ""])
+if len(rows) > 1:
+    widths = [max(len(row[i]) for row in rows) for i in range(5)]
+    fmt = "  ".join(f"%-{w}s" for w in widths).rstrip()
+    for row in rows:
+        print(fmt % tuple(row))
+'
 		;;
 	logs)
 		if [ -n "${1:-}" ]; then
@@ -479,12 +572,15 @@ main() {
 			compose_cmd logs -f
 		fi
 		;;
+	aws)
+		aws_cmd "$@"
+		;;
 	aws-refresh)
-		if [ $# -eq 0 ]; then
-			echo "Usage: sandbox aws-refresh <profile> [profile2...]" >&2
-			exit 1
-		fi
-		refresh_aws_profiles "$@"
+		# Backward-compatible pointer
+		aws_cmd on "$@"
+		;;
+	egress)
+		egress_cmd "$@"
 		;;
 	forward)
 		forward_port "$@"

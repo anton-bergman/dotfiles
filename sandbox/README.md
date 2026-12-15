@@ -45,8 +45,8 @@ Two enforcement layers: **Docker runtime** (`compose.yaml`: mounts, `cap_drop: A
 | **Filesystem** | Paths in `perimeter.conf` (`~/dev:rw`, `~/playground:rw`, `~/dotfiles:rw`, `~/dotfiles/sandbox:ro`). | `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.mcp-auth`, host auth caches, Docker socket. |
 | **API Routes** | Hosts in `routes.json` (keys injected on wire). | Paths matching `blocked_prefixes`. |
 | **GitHub** | Read-only REST, read-only GraphQL (`POST /graphql` without `mutation`), `git clone`/`fetch`. | All remote writes (`git push`, mutating REST/GraphQL) and SSH remotes. |
-| **AWS** | Read-only actions (`Describe*`, `List*`, `Get*`, `Query`, `Scan`, etc.) on `AWS_ALLOWED_SERVICES` (`proxy/addon.py`), re-signed via SigV4/S3SigV4. | Writes, `ssm`, `secretsmanager`, user-hosted subdomains (`.compute.`, `.elb.`, `.execute-api.`), and secret reads (`GetSecretValue`, `GetParameter*`, `GetSessionToken`, `GetAuthorizationToken`). |
-| **Egress** | `hybrid` (default): `GET`/`HEAD`/`OPTIONS` anywhere + `allowlist.conf`. `strict`: `allowlist.conf` only. | Unlisted `POST`/`PUT`/`PATCH`/`DELETE` (`hybrid`), all unlisted hosts (`strict`), and direct non-proxy traffic. |
+| **AWS** | Read-only actions (`Describe*`, `List*`, `Get*`, `Query`, `Scan`, etc.) on `AWS_ALLOWED_SERVICES` (`proxy/addon.py`), re-signed via SigV4/S3SigV4 when active. | Writes, `ssm`, `secretsmanager`, user-hosted subdomains (`.compute.`, `.elb.`, `.execute-api.`), secret reads (`GetSecretValue`, etc.), or when disabled via `sandbox aws off`. |
+| **Egress** | `read` (default): `GET`/`HEAD`/`OPTIONS` anywhere + `allowlist.conf`. `allowlist`: `allowlist.conf` only. | Unlisted `POST`/`PUT`/`PATCH`/`DELETE` (`read`), all unlisted hosts (`allowlist`), and direct non-proxy traffic. |
 
 ---
 
@@ -71,7 +71,7 @@ Tracked defaults live in `sandbox/`. Creating the same filename in `~/.config/sa
 
 **Add a new MCP:** MCPs on `ai-gateway.sellpy.net/mcp` and `mcp-remote` OAuth MCPs in `agents/mcp.json` work automatically with zero sandbox changes. Unauthenticated remote HTTP MCPs only need their domain in `allowlist.conf`.
 
-**Env knobs:** `SANDBOX_EGRESS_MODE=hybrid|strict` (default `hybrid`), `SANDBOX_COLIMA_{CPU,MEMORY,DISK}` (macOS).
+**Env knobs:** `SANDBOX_EGRESS_MODE=read|allowlist` (default `read`), `SANDBOX_COLIMA_{CPU,MEMORY,DISK}` (macOS).
 **Python `.venv`:** `UV_PROJECT_ENVIRONMENT=.venv-linux` keeps Linux virtualenvs separate from macOS `.venv`.
 
 ---
@@ -81,9 +81,10 @@ Tracked defaults live in `sandbox/`. Creating the same filename in `~/.config/sa
 ```text
 sandbox up [--aws-profile <name>...]       Start Colima (macOS), gateway, and sandbox
 sandbox down | rebuild | status | logs     Lifecycle and container inspection
-sandbox aws-refresh <profile...>           Refresh AWS STS tokens in gateway live
+sandbox aws <on [profile]|off|status>     Toggle single AWS profile forwarding to gateway live
+sandbox egress <read|allowlist|status>     Switch egress mode live without restarting containers
 sandbox forward <container_port> [host_p]  Forward a sandbox port to 127.0.0.1 on demand
-sandbox pi | opencode | shell [--aws <p>]  Run agent or shell in current repo directory
+sandbox pi | opencode | shell              Run agent or shell in current repo directory
 ```
 
 ---
@@ -91,7 +92,7 @@ sandbox pi | opencode | shell [--aws <p>]  Run agent or shell in current repo di
 ## Honest Limitations
 
 - **Writable `~/dev:rw`:** Agents can read project `.env` files and edit `.git/hooks/`. Review `git diff` before running host commands or committing.
-- **Hybrid egress:** Open `GET` allows `pi-web-access`, but could leak small payloads via URL query params. Set `SANDBOX_EGRESS_MODE=strict` for untrusted code.
+- **Read-mode egress:** Open `GET` allows `pi-web-access`, but could leak small payloads via URL query params. Set `sandbox egress allowlist` (or `SANDBOX_EGRESS_MODE=allowlist`) for untrusted code.
 - **MCP trust:** The sandbox does not police individual MCP tools—only register trusted MCPs in `agents/mcp.json`.
 - **AWS defense-in-depth:** Pair `addon.py` with a dedicated AWS ReadOnly IAM role for cloud-enforced isolation.
 
