@@ -99,6 +99,8 @@ sync_base() {
 
 	ensure_base_ready
 
+	apply_bootstrap "base"
+
 	local tools
 	tools=$(get_mise_tools "base")
 	if [ -n "$tools" ]; then

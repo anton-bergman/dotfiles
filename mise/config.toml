@@ -63,6 +63,10 @@ claude = "latest"
 opencode = "latest"
 
 [bootstrap.packages]
+# Module: base
+"pacman:gcc" = { os = "linux", env = "base" }
+"apt:build-essential" = { os = "linux", env = "base" }
+
 # Module: core
 btop = { env = "core" }
 pinentry = { env = "core", names = { apt = "pinentry-curses" } }
@@ -78,6 +82,11 @@ pinentry = { env = "core", names = { apt = "pinentry-curses" } }
 # Module: ghostty (apt installed by ghostty/setup.sh when the package exists)
 "brew-cask:ghostty" = { os = "macos", env = "ghostty" }
 "pacman:ghostty" = { os = "linux", env = "ghostty" }
+
+# Module: nvim
+"brew:tree-sitter" = { os = "macos", env = "nvim" }
+"pacman:tree-sitter-cli" = { os = "linux", env = "nvim" }
+"apt:tree-sitter-cli" = { os = "linux", env = "nvim" }
 
 # Module: docker
 "brew:colima" = { os = "macos", env = "docker" }
