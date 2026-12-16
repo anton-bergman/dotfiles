@@ -494,6 +494,21 @@ main() {
 		DOCKER_CLI_HINTS=false compose_cmd up -d --build --force-recreate
 		;;
 	status)
+		# Header: Status
+		local running_count=0
+		if command -v docker >/dev/null 2>&1; then
+			running_count=$(compose_cmd ps -q 2>/dev/null | wc -l | tr -d '[:space:]' || true)
+		fi
+		if [ "$running_count" -gt 0 ]; then
+			if [ "$running_count" -eq 1 ]; then
+				printf "%-9s %s\n" "STATUS" "up (1 container)"
+			else
+				printf "%-9s %s\n" "STATUS" "up ($running_count containers)"
+			fi
+		else
+			printf "%-9s %s\n" "STATUS" "down"
+		fi
+
 		# Header: Engine
 		local engine_str="docker"
 		if command -v docker >/dev/null 2>&1; then
@@ -541,10 +556,15 @@ PYEOF
 				aws_str="enabled (profile: $active_prof)"
 			fi
 		fi
-		printf "%-9s %s\n\n" "AWS" "$aws_str"
+		printf "%-9s %s\n" "AWS" "$aws_str"
 
-		# Containers Table with dynamic pixel-perfect alignment
-		compose_cmd ps --format "{{.Name}}\t{{.Image}}\t{{.CreatedAt}}\t{{.Status}}\t{{.Ports}}" | python3 -c '
+		printf "\n"
+
+		if [ "$running_count" -eq 0 ]; then
+			printf "run 'sandbox up' to start\n"
+		else
+			# Containers Table with dynamic pixel-perfect alignment
+			compose_cmd ps --format "{{.Name}}\t{{.Image}}\t{{.CreatedAt}}\t{{.Status}}\t{{.Ports}}" | python3 -c '
 import sys
 rows = [["CONTAINER", "IMAGE", "CREATED", "STATUS", "PORTS"]]
 for line in sys.stdin:
@@ -558,6 +578,7 @@ if len(rows) > 1:
     for row in rows:
         print(fmt % tuple(row))
 '
+		fi
 		;;
 	logs)
 		if [ -n "${1:-}" ]; then
