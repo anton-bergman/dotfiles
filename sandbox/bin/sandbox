@@ -458,7 +458,7 @@ Commands:
   up                                 Start Colima (if needed), gateway, and sandbox
   down                               Stop gateway and sandbox containers
   rebuild                            Rebuild images and recreate containers
-  status                             Show Colima, container, and security status
+  status                             Show engine, container, and security status
   logs [service]                     Tail container logs (gateway | sandbox)
   aws <on [profile] | off | status>  Control AWS credential forwarding to gateway
   egress <read | allowlist | status> Control outbound network egress policy
@@ -494,31 +494,25 @@ main() {
 		DOCKER_CLI_HINTS=false compose_cmd up -d --build --force-recreate
 		;;
 	status)
-		# Header: Colima
-		local colima_str="stopped"
-		if [ "$(uname -s)" = "Darwin" ] && command -v colima >/dev/null 2>&1; then
-			colima_str=$(colima list --json 2>/dev/null | python3 -c '
-import sys, json
-for line in sys.stdin:
-    line = line.strip()
-    if not line:
-        continue
-    try:
-        d = json.loads(line)
-        if d.get("status") == "Running":
-            cpus = d.get("cpus")
-            mem_bytes = d.get("memory", 0)
-            mem_gb = round(mem_bytes / (1024**3))
-            print(f"running ({cpus} CPU, {mem_gb}GB RAM)")
-            sys.exit(0)
-    except Exception:
-        pass
-print("stopped")
-' 2>/dev/null || echo "stopped")
+		# Header: Engine
+		local engine_str="docker"
+		if command -v docker >/dev/null 2>&1; then
+			local docker_server
+			docker_server="$(docker version --format '{{.Server.Version}} {{.Server.Os}}/{{.Server.Arch}}' 2>/dev/null || true)"
+			if [ -n "$docker_server" ]; then
+				engine_str="docker ${docker_server}"
+			else
+				engine_str="docker (daemon unavailable)"
+			fi
 		else
-			colima_str="n/a (linux)"
+			engine_str="docker (not installed)"
 		fi
-		printf "%-9s %s\n" "COLIMA" "$colima_str"
+		if [ "$(uname -s)" = "Darwin" ]; then
+			engine_str="${engine_str} (colima)"
+		else
+			engine_str="${engine_str} (native)"
+		fi
+		printf "%-9s %s\n" "ENGINE" "$engine_str"
 
 		# Header: Egress
 		local current_egress="read"
