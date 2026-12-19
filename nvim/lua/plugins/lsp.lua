@@ -19,13 +19,8 @@ return {
 					"lua_ls",
 					"pyright",
 					"ts_ls",
-					"ruff",
-					"taplo",
 					"dockerls",
 					"tinymist",
-					"rumdl",
-					"oxlint",
-					"oxfmt",
 				},
 			})
 		end,
@@ -48,16 +43,36 @@ return {
 				end,
 			})
 
-			-- Configure rumdl for Markdown
-			vim.lsp.config("rumdl", {})
+			-- Configure ruff (Python LSP) via PATH binary
+			vim.lsp.config("ruff", {
+				cmd = { "ruff", "server" },
+				filetypes = { "python" },
+				root_markers = { "pyproject.toml", "ruff.toml", ".ruff.toml", ".git" },
+			})
+
+			-- Configure taplo (TOML LSP) via PATH binary
+			vim.lsp.config("taplo", {
+				cmd = { "taplo", "lsp", "stdio" },
+				filetypes = { "toml" },
+				root_markers = { "taplo.toml", ".taplo.toml", ".git" },
+			})
+
+			-- Configure rumdl (Markdown LSP) via PATH binary
+			vim.lsp.config("rumdl", {
+				cmd = { "rumdl", "server" },
+				filetypes = { "markdown" },
+				root_markers = { ".git", ".rumdl.toml" },
+			})
 
 			-- Configure oxlint for JS/TS lint diagnostics
 			vim.lsp.config("oxlint", {
+				cmd = { "oxlint", "--lsp" },
 				root_markers = { ".oxlintrc.json", ".oxlintrc.jsonc", "package.json", ".git" },
 			})
 
 			-- Configure oxfmt for JS/TS/JSON/YAML formatting (exclude markdown & toml)
 			vim.lsp.config("oxfmt", {
+				cmd = { "oxfmt", "--lsp" },
 				root_markers = { ".oxfmtrc.json", ".oxfmtrc.jsonc", "package.json", ".git" },
 				filetypes = {
 					"javascript",
@@ -78,9 +93,10 @@ return {
 				},
 			})
 
-			-- Enable servers installed via mason-lspconfig
+			-- Enable Mason-installed servers plus PATH-based dual-purpose servers
 			local servers = require("mason-lspconfig").get_installed_servers()
 			vim.lsp.enable(servers)
+			vim.lsp.enable({ "ruff", "taplo", "rumdl", "oxlint", "oxfmt" })
 
 			-- Function to organize imports and format
 			local function format_and_save()
