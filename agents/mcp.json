@@ -39,6 +39,13 @@
         "x-litellm-api-key": "Bearer ${SELLPY_AI_GATEWAY_KEY}",
         "x-mcp-servers": "AWS_readonly"
       }
+    },
+    "openobserve": {
+      "type": "http",
+      "url": "https://monitor.antonbergman.com/api/default/mcp",
+      "headers": {
+        "Authorization": "Basic ${OPENOBSERVE_AUTH}"
+      }
     }
   }
 }
