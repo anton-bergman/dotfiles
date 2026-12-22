@@ -3,6 +3,22 @@
   "workflow": "none",
   "autoOpenBrowser": false,
   "maxInlineContentChars": 30000,
+  "exaApiKey": "$EXA_API_KEY",
+  "searchRouting": {
+    "providers": [
+      "gemini",
+      "openai",
+      "exa"
+    ],
+    "useCurrentModel": true,
+    "fallbackOn": [
+      "transient",
+      "quota",
+      "network",
+      "empty",
+      "unsupported"
+    ]
+  },
   "commands": {
     "google-account": {
       "enabled": false
