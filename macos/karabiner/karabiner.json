@@ -13,6 +13,22 @@
             "is_keyboard": true
           },
           "swap_grave_accent_and_non_us_backslash": true
+        },
+        {
+          "identifiers": {
+            "is_keyboard": true,
+            "product_id": 668,
+            "vendor_id": 1452
+          },
+          "swap_grave_accent_and_non_us_backslash": true
+        },
+        {
+          "identifiers": {
+            "is_keyboard": true,
+            "product_id": 668,
+            "vendor_id": 76
+          },
+          "swap_grave_accent_and_non_us_backslash": true
         }
       ],
       "complex_modifications": {
@@ -28,18 +44,13 @@
                 "from": {
                   "key_code": "caps_lock",
                   "modifiers": {
-                    "optional": [
-                      "any"
-                    ]
+                    "optional": ["any"]
                   }
                 },
                 "to": [
                   {
                     "key_code": "left_control",
-                    "modifiers": [
-                      "left_command",
-                      "left_option"
-                    ]
+                    "modifiers": ["left_command", "left_option"]
                   }
                 ],
                 "to_if_alone": [
@@ -51,14 +62,56 @@
             ]
           },
           {
-            "description": "ANSI Magic Keyboard: Map top-left key to non_us_backslash (`/~ in US, </ > in Swedish)",
+            "description": "US Layout (ABC): Key left of 1 is backtick/tilde on all keyboards",
             "manipulators": [
               {
                 "type": "basic",
                 "conditions": [
                   {
+                    "type": "input_source_if",
+                    "input_sources": [
+                      {
+                        "input_source_id": "^com\\.apple\\.keylayout\\.ABC$"
+                      }
+                    ]
+                  }
+                ],
+                "from": {
+                  "key_code": "grave_accent_and_tilde",
+                  "modifiers": {
+                    "optional": ["any"]
+                  }
+                },
+                "to": [
+                  {
+                    "key_code": "non_us_backslash"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "description": "Swedish Layout (Swedish-Pro) on US Keyboard (801): Map top-left key to < / >",
+            "manipulators": [
+              {
+                "type": "basic",
+                "conditions": [
+                  {
+                    "type": "input_source_if",
+                    "input_sources": [
+                      {
+                        "input_source_id": "^com\\.apple\\.keylayout\\.Swedish-Pro$"
+                      }
+                    ]
+                  },
+                  {
                     "type": "device_if",
                     "identifiers": [
+                      {
+                        "is_keyboard": true,
+                        "product_id": 801,
+                        "vendor_id": 1452
+                      },
                       {
                         "is_keyboard": true,
                         "product_id": 801,
@@ -70,9 +123,7 @@
                 "from": {
                   "key_code": "grave_accent_and_tilde",
                   "modifiers": {
-                    "optional": [
-                      "any"
-                    ]
+                    "optional": ["any"]
                   }
                 },
                 "to": [
@@ -88,3 +139,4 @@
     }
   ]
 }
+
