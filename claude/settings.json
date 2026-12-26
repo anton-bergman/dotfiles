@@ -5,23 +5,57 @@
       "Bash(git log *)",
       "Bash(git diff *)",
       "Bash(git status)",
-      "Bash(npm run *)",
-      "Bash(python *)",
       "Bash(ruff *)",
       "Bash(stylua *)",
-      "Bash(shellcheck *)",
-      "Bash(prettier *)"
+      "Bash(shellcheck *)"
     ],
     "deny": [
       "Bash(rm -rf *)",
       "Bash(sudo *)",
+      "Bash(git push *)",
+      "Bash(git reset --hard*)",
+      "Bash(git clean -f*)",
+      "Read(**/.env)",
+      "Read(**/.env.*)",
+      "Read(!**/.env.example)",
+      "Read(~/.ssh/**)",
+      "Read(~/.gnupg/**)",
+      "Read(~/.netrc)",
+      "Read(~/.git-credentials)",
+      "Read(~/.zsh_history)",
+      "Read(~/.bash_history)"
+    ],
+    "ask": [
       "Bash(git add *)",
       "Bash(git commit *)",
-      "Bash(git push *)"
+      "Bash(git merge *)",
+      "Bash(git rebase *)",
+      "Bash(git restore *)",
+      "Bash(git checkout *)",
+      "Bash(git branch -d *)",
+      "Bash(git branch -D *)",
+      "Bash(git stash drop *)",
+      "Bash(git stash clear *)",
+      "Bash(aws * delete*)",
+      "Bash(aws * put*)",
+      "Bash(aws * create*)",
+      "Bash(aws * update*)",
+      "Bash(aws * invoke*)",
+      "Bash(aws s3 rm *)",
+      "Bash(aws s3 cp *)",
+      "Bash(aws s3 mv *)",
+      "Bash(aws s3 sync *)"
     ],
-    "defaultMode": "auto"
+    "defaultMode": "plan"
   },
-  "model": "claude-opus-4-6",
+  "model": "sonnet",
   "alwaysThinkingEnabled": true,
-  "skipAutoPermissionPrompt": true
+  "pluginConfigs": {
+    "cc-plugin-agents-md@builtin": {
+      "options": {
+        "instructionFiles": "claude-md-and-agents-md"
+      }
+    }
+  },
+  "theme": "auto"
 }

@@ -13,40 +13,30 @@ link_file "$DOTFILES_DIR/agents" "$HOME/.config/agents"
 # Link settings
 link_file "$DOTFILES_DIR/claude/settings.json" "$CLAUDE_CONFIG_DIR/settings.json"
 
-# Link global instructions
-link_file "$DOTFILES_DIR/claude/CLAUDE.md" "$CLAUDE_CONFIG_DIR/CLAUDE.md"
+link_file "$DOTFILES_DIR/claude/keybindings.json" "$CLAUDE_CONFIG_DIR/keybindings.json"
+
+# Link global instructions as user rules (no CLAUDE.md file needed)
+if [ -L "$CLAUDE_CONFIG_DIR/CLAUDE.md" ]; then
+	rm "$CLAUDE_CONFIG_DIR/CLAUDE.md"
+fi
+link_file "$HOME/.config/agents/GUIDELINES.md" "$CLAUDE_CONFIG_DIR/rules/guidelines.md"
+if [ -f "$HOME/.config/agents/GUIDELINES.local.md" ]; then
+	link_file "$HOME/.config/agents/GUIDELINES.local.md" "$CLAUDE_CONFIG_DIR/rules/local.md"
+elif [ -L "$CLAUDE_CONFIG_DIR/rules/local.md" ]; then
+	rm "$CLAUDE_CONFIG_DIR/rules/local.md"
+fi
 
 # Link skills directory from central hub
 link_file "$DOTFILES_DIR/agents/skills" "$CLAUDE_CONFIG_DIR/skills"
 
-# Compile and merge MCP servers into ~/.claude.json
-python3 - <<EOF
-import json
-import os
+# Link Agnostic Commands to Claude commands
+if [ -d "$DOTFILES_DIR/agents/commands" ]; then
+	for cmd in "$DOTFILES_DIR/agents/commands"/*.md; do
+		if [ -e "$cmd" ]; then
+			link_file "$cmd" "$CLAUDE_CONFIG_DIR/commands/$(basename "$cmd")"
+		fi
+	done
+fi
 
-dotfiles_dir = os.path.expanduser("~/dotfiles")
-claude_json_path = os.path.expanduser("~/.claude.json")
-
-with open(os.path.join(dotfiles_dir, "agents/mcp.json"), "r") as f:
-    mcp_data = json.load(f)
-
-claude_data = {}
-if os.path.exists(claude_json_path):
-    try:
-        with open(claude_json_path, "r") as f:
-            claude_data = json.load(f)
-    except Exception:
-        claude_data = {}
-
-claude_servers = {}
-for name, s in mcp_data.get("mcpServers", {}).items():
-    server = dict(s)
-    if server.get("type") == "remote" or ("url" in server and "command" not in server):
-        server["type"] = "http"
-    claude_servers[name] = server
-
-claude_data["mcpServers"] = claude_servers
-
-with open(claude_json_path, "w") as f:
-    json.dump(claude_data, f, indent=2)
-EOF
+# Merge MCP servers into ~/.claude.json
+python3 "$DOTFILES_DIR/claude/merge_mcp.py" "$DOTFILES_DIR/agents/mcp.json" "$HOME/.claude.json"

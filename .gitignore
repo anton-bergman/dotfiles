@@ -27,3 +27,6 @@ agents/mcp/bq-tools.yaml
 # Pi Local Packages & Extensions
 pi/packages/sellpy-ai-gateway/
 
+
+# Claude Code downloads claude.ai skills here via the ~/.claude/skills link
+agents/skills/synced/
