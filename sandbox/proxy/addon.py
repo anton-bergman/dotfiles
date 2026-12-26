@@ -533,5 +533,10 @@ class SandboxGateway:
             elif method not in ("GET", "HEAD", "OPTIONS"):
                 self._deny(flow, f"write method {method} blocked on unlisted host: {host}")
 
+    def responseheaders(self, flow: http.HTTPFlow) -> None:
+        # mitmproxy buffers whole bodies by default; clients time out on long SSE replies.
+        if "text/event-stream" in flow.response.headers.get("content-type", ""):
+            flow.response.stream = True
+
 
 addons = [SandboxGateway()]

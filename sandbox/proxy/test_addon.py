@@ -413,3 +413,25 @@ def test_malformed_routes_json_fails_closed_and_logs_stderr(
     assert flow.response is not None
     assert flow.response.status_code == 403
     assert "Failed to load" in capsys.readouterr().err
+
+
+def test_sse_response_is_streamed(tmp_path: Path) -> None:
+    gateway = _make_gateway(tmp_path)
+    flow = _make_flow(host="api.anthropic.com", method="POST", path="/v1/messages")
+    headers = http.Headers([(b"content-type", b"text/event-stream; charset=utf-8")])
+    flow.response = SimpleNamespace(headers=headers, stream=False)
+
+    gateway.responseheaders(flow)
+
+    assert flow.response.stream is True
+
+
+def test_sse_hook_leaves_denial_buffered(tmp_path: Path) -> None:
+    gateway = _make_gateway(tmp_path)
+    flow = _make_flow(host="unlisted.example", method="POST")
+    gateway.request(flow)
+
+    gateway.responseheaders(flow)
+
+    assert flow.response.status_code == 403
+    assert not flow.response.stream
