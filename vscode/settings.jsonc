@@ -112,7 +112,7 @@
   "editor.codeActionsOnSave": {},
 
   "[markdown]": {
-    "editor.defaultFormatter": "rvben.rumdl"
+    "editor.defaultFormatter": "rvben.rumdl",
   },
 
   // =========================
