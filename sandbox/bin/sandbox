@@ -220,7 +220,7 @@ if os.path.exists(creds_file):
     except Exception:
         pass
 PYEOF
-)
+		)
 		if [ -n "$active_profile" ]; then
 			echo "AWS forwarding: enabled (profile: $active_profile)"
 		else
@@ -465,6 +465,7 @@ Commands:
   forward <container_port> [host_p]  Forward a sandbox port to 127.0.0.1 on demand
   pi [args]                          Run pi inside the sandbox (auto-matches $PWD)
   opencode [args]                    Run opencode inside the sandbox (auto-matches $PWD)
+  claude [args]                      Run Claude Code inside the sandbox (auto-matches $PWD)
   shell                              Open an interactive bash shell in the sandbox
 EOF
 }
@@ -551,7 +552,7 @@ try:
 except Exception:
     pass
 PYEOF
-)
+			)
 			if [ -n "$active_prof" ]; then
 				aws_str="enabled (profile: $active_prof)"
 			fi
@@ -605,6 +606,9 @@ if len(rows) > 1:
 		;;
 	opencode)
 		exec_in_sandbox opencode "$@"
+		;;
+	claude)
+		exec_in_sandbox claude "$@"
 		;;
 	shell)
 		exec_in_sandbox bash "$@"

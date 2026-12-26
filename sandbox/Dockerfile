@@ -1,7 +1,15 @@
 FROM node:22-trixie-slim
 ENV DEBIAN_FRONTEND=noninteractive
 
-# Core CLI, Python data stack, Neovim, and GitHub CLI
+# Tools & runtimes
+#
+# Add a tool, then run `sandbox rebuild`:
+#   - system package -> add to the `apt` list below
+#   - node/npm tool  -> add to the `npm install -g` line below
+#   - python tool    -> add a `uv tool install` line below
+#   - standalone bin -> add a download block (like AWS CLI) below
+
+# System packages (apt)
 RUN apt-get update \
 	&& apt-get install -y --no-install-recommends \
 	build-essential \
@@ -40,21 +48,21 @@ RUN apt-get update \
 	&& apt-get install -y --no-install-recommends gh \
 	&& rm -rf /var/lib/apt/lists/*
 
-# AWS CLI v2 (supports aarch64 and x86_64)
+# Standalone binaries (curl)
 RUN ARCH="$(uname -m)" \
 	&& curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-${ARCH}.zip" -o /tmp/awscliv2.zip \
 	&& unzip -q /tmp/awscliv2.zip -d /tmp \
 	&& /tmp/aws/install \
 	&& rm -rf /tmp/aws /tmp/awscliv2.zip
 
-# Python tooling (uv, poetry, ruff, black)
+# Python tools (uv)
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /usr/local/bin/
 RUN UV_TOOL_DIR=/opt/uv/tools UV_TOOL_BIN_DIR=/usr/local/bin uv tool install poetry \
 	&& UV_TOOL_DIR=/opt/uv/tools UV_TOOL_BIN_DIR=/usr/local/bin uv tool install ruff \
 	&& UV_TOOL_DIR=/opt/uv/tools UV_TOOL_BIN_DIR=/usr/local/bin uv tool install black
 
-# Node global tools (prettier, stylua, pi)
-RUN npm install -g prettier @johnnymorganz/stylua-bin @earendil-works/pi-coding-agent \
+# Node global tools (npm)
+RUN npm install -g prettier @johnnymorganz/stylua-bin @earendil-works/pi-coding-agent @anthropic-ai/claude-code bun \
 	&& npm cache clean --force
 
 # Rename UID 1000 user 'node' -> ${USER_NAME} with HOME=${USER_HOME} to match host paths
@@ -106,6 +114,8 @@ ENV GH_TOKEN=placeholder \
 	HTTPS_PROXY=http://gateway:8080 \
 	NO_PROXY=127.0.0.1,localhost \
 	UV_PROJECT_ENVIRONMENT=.venv-linux \
+	DISABLE_AUTOUPDATER=1 \
+	DISABLE_TELEMETRY=1 \
 	NODE_EXTRA_CA_CERTS=/tmp/sandbox-ca-bundle.crt \
 	REQUESTS_CA_BUNDLE=/tmp/sandbox-ca-bundle.crt \
 	SSL_CERT_FILE=/tmp/sandbox-ca-bundle.crt \

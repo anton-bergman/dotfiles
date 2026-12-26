@@ -12,3 +12,4 @@ SELLPY_AI_GATEWAY_KEY = { provider = "bw", value = "sellpy-ai-gateway" }
 DEEPSEEK_API_KEY = { provider = "bw", value = "deepseek-personal-01" }
 OPENOBSERVE_AUTH = { provider = "bw", value = "openobserve-mcp" }
 EXA_API_KEY = { provider = "bw", value = "exa-mcp" }
+CLAUDE_CODE_OAUTH_TOKEN = { provider = "bw", value = "claude-code-oauth", env = false }

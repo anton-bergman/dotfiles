@@ -1,6 +1,6 @@
 # Sandbox
 
-An isolated Docker + `mitmproxy` runtime for AI coding agents (`pi`, `opencode`, `bash`).
+An isolated Docker + `mitmproxy` runtime for AI coding agents (`pi`, `opencode`, `claude`, `bash`).
 
 One job: let agents work normally inside your repos while keeping API keys, AWS credentials, host secrets, and remote cloud/GitHub writes out of reach. Runs natively on macOS (Colima) and Linux (Docker).
 
@@ -84,7 +84,7 @@ sandbox down | rebuild | status | logs     Lifecycle and container inspection
 sandbox aws <on [profile]|off|status>     Toggle single AWS profile forwarding to gateway live
 sandbox egress <read|allowlist|status>     Switch egress mode live without restarting containers
 sandbox forward <container_port> [host_p]  Forward a sandbox port to 127.0.0.1 on demand
-sandbox pi | opencode | shell              Run agent or shell in current repo directory
+sandbox pi | opencode | claude | shell             Run agent or shell in current repo directory
 ```
 
 ---

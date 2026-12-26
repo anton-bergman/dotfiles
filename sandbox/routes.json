@@ -36,6 +36,12 @@
       "/litellm/openapi"
     ]
   },
+  "api.anthropic.com": {
+    "env": "CLAUDE_CODE_OAUTH_TOKEN",
+    "headers": {
+      "authorization": "Bearer ${value}"
+    }
+  },
   "generativelanguage.googleapis.com": {
     "env": "GOOGLE_GENAI_API_KEY",
     "replace_header": "x-goog-api-key",
