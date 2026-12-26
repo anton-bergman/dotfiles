@@ -17,6 +17,7 @@ return {
 			"python",
 			"javascript",
 			"typescript",
+			"tsx",
 			"vim",
 			"vimdoc",
 			"markdown",
@@ -25,6 +26,8 @@ return {
 			"toml",
 			"json",
 			"yaml",
+			"html",
+			"css",
 		})
 
 		-- Enable Treesitter highlighting globally for all supported filetypes
