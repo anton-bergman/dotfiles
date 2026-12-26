@@ -67,13 +67,27 @@ return {
 			-- Configure oxlint for JS/TS lint diagnostics
 			vim.lsp.config("oxlint", {
 				cmd = { "oxlint", "--lsp" },
-				root_markers = { ".oxlintrc.json", ".oxlintrc.jsonc", "package.json", ".git" },
+				root_dir = function(bufnr, on_dir)
+					on_dir(
+						vim.fs.root(
+							vim.api.nvim_buf_get_name(bufnr),
+							{ ".oxlintrc.json", ".oxlintrc.jsonc", "package.json", ".git" }
+						)
+					)
+				end,
 			})
 
 			-- Configure oxfmt for JS/TS/JSON/YAML formatting (exclude markdown & toml)
 			vim.lsp.config("oxfmt", {
 				cmd = { "oxfmt", "--lsp" },
-				root_markers = { ".oxfmtrc.json", ".oxfmtrc.jsonc", "package.json", ".git" },
+				root_dir = function(bufnr, on_dir)
+					on_dir(
+						vim.fs.root(
+							vim.api.nvim_buf_get_name(bufnr),
+							{ ".oxfmtrc.json", ".oxfmtrc.jsonc", "package.json", ".git" }
+						)
+					)
+				end,
 				filetypes = {
 					"javascript",
 					"javascriptreact",
