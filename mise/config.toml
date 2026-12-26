@@ -21,6 +21,7 @@ ripgrep = "latest"
 typst = "latest"
 "cargo:rbw" = "latest"
 "aqua:dundee/gdu" = "latest"
+"pypi:magic-wormhole" = "latest"
 
 # Code Linters & Formatters
 "aqua:rvben/rumdl" = "latest"
