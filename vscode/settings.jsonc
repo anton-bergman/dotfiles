@@ -5,6 +5,7 @@
   // --- Python ---
   "[python]": {
     "editor.rulers": [79],
+    "editor.defaultFormatter": "charliermarsh.ruff",
     "editor.formatOnType": true,
   },
   "python.defaultInterpreterPath": "/opt/homebrew/bin/python3",

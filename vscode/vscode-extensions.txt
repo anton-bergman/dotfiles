@@ -2,7 +2,7 @@
 # Python
 # =========================
 ms-python.python
-ms-python.autopep8
+charliermarsh.ruff
 ms-python.vscode-pylance
 ms-python.debugpy
 ms-python.vscode-python-envs
@@ -17,7 +17,6 @@ ms-vscode.cpptools-themes
 # =========================
 # JavaScript / TypeScript
 # =========================
-dbaeumer.vscode-eslint
 dsznajder.es7-react-js-snippets
 yoavbls.pretty-ts-errors
 oxc.oxc-vscode

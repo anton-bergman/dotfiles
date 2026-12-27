@@ -25,9 +25,9 @@ This file lists my essential VS Code extensions organized by category for quick 
 
   Core Python support by Microsoft: IntelliSense, debugging, linting, testing, and Jupyter support.
 
-- **Autopep8** - [`ms-python.autopep8`](https://marketplace.visualstudio.com/items?itemName=ms-python.autopep8)
+- **Ruff** - [`charliermarsh.ruff`](https://marketplace.visualstudio.com/items?itemName=charliermarsh.ruff)
 
-  Formats Python code according to the PEP 8 style guide.
+  Python linter and formatter.
 
 - **Pylance** - [`ms-python.vscode-pylance`](https://marketplace.visualstudio.com/items?itemName=ms-python.vscode-pylance)
 
@@ -61,9 +61,9 @@ This file lists my essential VS Code extensions organized by category for quick 
 
 ## JavaScript / TypeScript
 
-- **ESLint** - [`dbaeumer.vscode-eslint`](https://marketplace.visualstudio.com/items?itemName=dbaeumer.vscode-eslint)
+- **Oxc** - [`oxc.oxc-vscode`](https://marketplace.visualstudio.com/items?itemName=oxc.oxc-vscode)
 
-  Linting for JavaScript and TypeScript using ESLint.
+  Linting and formatting with oxlint and oxfmt.
 
 - **ES7+ React/Redux/GraphQL Snippets** - [`dsznajder.es7-react-js-snippets`](https://marketplace.visualstudio.com/items?itemName=dsznajder.es7-react-js-snippets)
 
@@ -73,9 +73,9 @@ This file lists my essential VS Code extensions organized by category for quick 
 
   Makes TypeScript error messages more readable.
 
-- **Prettier** - [`esbenp.prettier-vscode`](https://marketplace.visualstudio.com/items?itemName=esbenp.prettier-vscode)
+- **rumdl** - [`rvben.rumdl`](https://marketplace.visualstudio.com/items?itemName=rvben.rumdl)
 
-  Code formatter for multiple languages.
+  Markdown linter and formatter.
 
 ---
 
