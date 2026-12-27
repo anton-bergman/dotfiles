@@ -62,7 +62,7 @@ RUN UV_TOOL_DIR=/opt/uv/tools UV_TOOL_BIN_DIR=/usr/local/bin uv tool install poe
 	&& UV_TOOL_DIR=/opt/uv/tools UV_TOOL_BIN_DIR=/usr/local/bin uv tool install black
 
 # Node global tools (npm)
-RUN npm install -g prettier @johnnymorganz/stylua-bin @earendil-works/pi-coding-agent @anthropic-ai/claude-code bun \
+RUN npm install -g oxfmt oxlint @johnnymorganz/stylua-bin @earendil-works/pi-coding-agent @anthropic-ai/claude-code bun \
 	&& npm cache clean --force
 
 # Rename UID 1000 user 'node' -> ${USER_NAME} with HOME=${USER_HOME} to match host paths
