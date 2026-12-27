@@ -41,7 +41,7 @@ return {
 				end
 
 				local lang = vim.treesitter.language.get_lang(ft)
-				if lang then
+				if lang and vim.treesitter.query.get(lang, "highlights") then
 					-- Wrap in pcall to prevent crashes if parser is missing
 					pcall(vim.treesitter.start, args.buf, lang)
 				end
