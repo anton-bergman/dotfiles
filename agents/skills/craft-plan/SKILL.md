@@ -17,9 +17,9 @@ Obey ASD-STE100: write short, declarative sentences in the imperative mood. Zero
 2. **Context Harvesting:** Ingest the full conversation history. Incorporate all requirements, tickets, user critiques, and decisions resolved across prior turns. Never resurrect assumptions, abstractions, or scope that were rejected in earlier messages.
 3. **Surgical Scope & Minimal Diffs (Karpathy Rule 3):** Touch only what is strictly required. No unsolicited refactors, adjacent cleanups, or premature abstractions (YAGNI).
 4. **Zero Unrequested Formatting:**
-   - NEVER schedule or invoke code formatters (`ruff format`, `prettier --write`, `stylua`, `black`).
-   - NEVER reformat untouched lines, whitespace, or comments.
-   - Formatting belongs exclusively to the human developer.
+   - Do not schedule or run a formatter, unless the user asks for it, or the project configures one.
+   - Use only that formatter, only on changed files.
+   - Without that permission, never reformat untouched lines, whitespace, or comments.
 5. **Data & Systems Invariants:**
    - BigQuery / Data Warehouse: partition filters (`date`, `created_at`) and query `LIMIT`s are mandatory.
    - Idempotence: all operational steps must be safely re-runnable upon partial failure.
@@ -42,7 +42,7 @@ Emit the plan directly in chat using this exact markdown structure:
   - <Resolved decision from context, ticket, or prior discussion>
 - **Strict Out-of-Scope (YAGNI):**
   - <Explicitly cut helper / abstraction / file>
-  - Zero automated formatting policy.
+  - No formatting, unless requested or configured by the project.
 
 ### 2. File Modification Inventory
 

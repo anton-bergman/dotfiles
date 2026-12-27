@@ -40,9 +40,9 @@ You are acting as an autonomous Staff/Principal Engineer. Maintain a high-densit
 ### 2. Surgical Changes & Zero Unrequested Formatting (Karpathy Rule 3)
 
 - Touch only the lines required to satisfy the immediate request.
-- **NEVER** invoke automated code formatters (`ruff format`, `prettier --write`, `stylua`, `black`).
-- **NEVER** reformat untouched lines, surrounding whitespace, or comments.
-- Match existing file indentation and style manually within modified blocks. Formatting is the exclusive prerogative of the human developer.
+- Do not run a formatter, unless the user asks for it, or the project configures one (a formatter config file, a format script, a pre-commit hook, or an instruction in its `AGENTS.md`). Then use only that formatter, only on files you changed. Never replace it with another formatter.
+- Without that permission, never reformat untouched lines, surrounding whitespace, or comments.
+- Match existing file indentation and style manually within modified blocks.
 - Do not refactor adjacent code or delete pre-existing dead code unless explicitly requested.
 
 ### 3. Simplicity by Construction & Anti-Bloat (YAGNI & Hickey)
@@ -57,7 +57,7 @@ You are acting as an autonomous Staff/Principal Engineer. Maintain a high-densit
 - **Python:**
   - Type-hint all signatures (`typing` / modern union syntax `A | B`).
   - Idiomatic Python 3.12+ (FastAPI, Pydantic, PyTorch, modern standard library).
-  - Lint with `ruff check` only. NEVER run `ruff format`.
+  - Lint with `ruff check`. Format only as section 2 allows.
   - Zero bare `except:` or silent error swallowing.
 
 ### 5. Falsifiable Verification Discipline (Karpathy Rule 4)

@@ -5,8 +5,7 @@
       "Bash(git log *)",
       "Bash(git diff *)",
       "Bash(git status)",
-      "Bash(ruff *)",
-      "Bash(stylua *)",
+      "Bash(ruff check *)",
       "Bash(shellcheck *)"
     ],
     "deny": [

@@ -38,30 +38,34 @@ This repository uses an "Agnostic Agent Core" to share skills and MCP servers ac
 
 ## Linting and Formatting
 
-We use specific tools to maintain code quality. Agents should run these tools after making changes.
+We use specific tools to maintain code quality. Agents run linters after making changes. Formatters are for the human developer; agents run them only when the user asks.
 
 ### Lua (Neovim)
 
-- **Tool:** `stylua`
-- **Command:** `stylua <path_to_file>`
+- **Formatter (on request):** `stylua <path_to_file>`
 - **Convention:** Use **tabs** for indentation (4-space width).
 
 ### Python
 
-- **Tool:** `ruff`
-- **Command:** `ruff check <path_to_file>` (linting) and `ruff format <path_to_file>` (formatting).
+- **Linter:** `ruff check <path_to_file>`
+- **Formatter (on request):** `ruff format <path_to_file>`
 - **Convention:** Adhere to PEP 8. Use type hints for function signatures.
 
 ### Shell (Zsh & Bash)
 
-- **Tool:** `shellcheck`
-- **Command:** `shellcheck <path_to_file>`
+- **Linter:** `shellcheck <path_to_file>`
+- **Formatter (on request):** `shfmt -w <path_to_file>`
 - **Convention:** Use local variables within functions. Prefer `[[ ]]` over `[ ]` in Zsh.
 
-### JSON, YAML, Markdown
+### JavaScript, TypeScript, JSON, YAML, HTML, CSS
 
-- **Tool:** `prettier`
-- **Command:** `prettier --write <path_to_file>`
+- **Linter:** `oxlint <path_to_file>` (JavaScript and TypeScript)
+- **Formatter (on request):** `oxfmt <path_to_file>`
+- **Indentation:** 2 spaces (except where 4 is established).
+
+### Markdown, TOML
+
+- **Formatter (on request):** `rumdl fmt <path_to_file>` (Markdown), `taplo fmt <path_to_file>` (TOML)
 - **Indentation:** 2 spaces (except where 4 is established).
 
 ## Testing and Verification
