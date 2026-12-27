@@ -40,6 +40,8 @@ _(Launching outside your perimeter starts in `$HOME` on the container volume; yo
 
 Two enforcement layers: **Docker runtime** (`compose.yaml`: mounts, `cap_drop: ALL`, `no-new-privileges`, 6 GB RAM / 4096 PIDs, `internal: true` network) and **Gateway proxy** (`proxy/addon.py`: HTTP inspection, secret injection, read-only rules).
 
+Private directories are not a security boundary. Keep the host launcher and its helpers outside writable sandbox mounts, or mount their directory read-only in the perimeter.
+
 | Surface | Allowed | Blocked (`403` / Kernel) |
 | :--- | :--- | :--- |
 | **Filesystem** | Paths in `perimeter.conf` (`~/dev:rw`, `~/playground:rw`, `~/dotfiles:rw`, `~/dotfiles/sandbox:ro`). | `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.mcp-auth`, host auth caches, Docker socket. |
@@ -74,17 +76,36 @@ Tracked defaults live in `sandbox/`. Creating the same filename in `~/.config/sa
 **Env knobs:** `SANDBOX_EGRESS_MODE=read|allowlist` (default `read`), `SANDBOX_COLIMA_{CPU,MEMORY,DISK}` (macOS).
 **Python `.venv`:** `UV_PROJECT_ENVIRONMENT=.venv-linux` keeps Linux virtualenvs separate from macOS `.venv`.
 
+### Private directories
+
+Keep source and lockfiles shared. Give generated directories like `node_modules`, `dist`, or `target` separate Linux storage so sandbox builds don’t overwrite your macOS files.
+
+```sh
+cd ~/dev/eMLie
+sandbox private-dir add frontend/node_modules frontend/dist
+sandbox up
+sandbox private-dir list
+```
+
+Run your normal install and build commands inside the sandbox. Registrations are stored locally in `~/.config/sandbox/private-dirs.json`.
+
+Run `sandbox up` after adding or removing paths. It may stop active sessions. Removing a registration keeps the Linux volume.
+
 ---
 
 ## CLI
 
 ```text
-sandbox up [--aws-profile <name>...]       Start Colima (macOS), gateway, and sandbox
-sandbox down | rebuild | status | logs     Lifecycle and container inspection
-sandbox aws <on [profile]|off|status>     Toggle single AWS profile forwarding to gateway live
-sandbox egress <read|allowlist|status>     Switch egress mode live without restarting containers
-sandbox forward <container_port> [host_p]  Forward a sandbox port to 127.0.0.1 on demand
-sandbox pi | opencode | claude | shell             Run agent or shell in current repo directory
+sandbox up                                      Start Colima (if needed), gateway, and sandbox
+sandbox down                                    Stop gateway and sandbox containers
+sandbox rebuild                                 Rebuild images and recreate containers
+sandbox private-dir <add|list|remove> [dir...]  Manage directories with Linux-only storage
+sandbox status                                  Show engine, container, and security status
+sandbox logs [service]                          Tail container logs (gateway | sandbox)
+sandbox aws <on [profile] | off | status>       Control AWS credential forwarding to gateway
+sandbox egress <read | allowlist | status>      Control outbound network egress policy
+sandbox forward <container_port> [host_p]       Forward a sandbox port to 127.0.0.1 on demand
+sandbox pi | opencode | claude | shell          Run agent or shell in current repo directory
 ```
 
 ---

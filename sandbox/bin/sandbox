@@ -5,6 +5,8 @@ DOTFILES_DIR="${DOTFILES_DIR:-$HOME/dotfiles}"
 SANDBOX_DIR="$DOTFILES_DIR/sandbox"
 SANDBOX_CONFIG_DIR="$HOME/.config/sandbox"
 PERIMETER_COMPOSE="$SANDBOX_CONFIG_DIR/compose.perimeter.yaml"
+PRIVATE_DIRS="$SANDBOX_CONFIG_DIR/private-dirs.json"
+PRIVATE_COMPOSE="$SANDBOX_CONFIG_DIR/compose.private-dirs.json"
 AWS_CREDS_FILE="$SANDBOX_CONFIG_DIR/aws_creds.json"
 EGRESS_MODE_FILE="$SANDBOX_CONFIG_DIR/egress_mode"
 CONTAINER_NAME="sandbox-agent"
@@ -43,12 +45,50 @@ active_config_file() {
 	fi
 }
 
-compose_cmd() {
+compose_base() {
 	local args=(-f "$SANDBOX_DIR/compose.yaml")
 	if [ -f "$PERIMETER_COMPOSE" ]; then
 		args+=(-f "$PERIMETER_COMPOSE")
 	fi
 	docker compose "${args[@]}" "$@"
+}
+
+compose_cmd() {
+	if [ -f "$PRIVATE_COMPOSE" ]; then
+		compose_base -f "$PRIVATE_COMPOSE" "$@"
+	else
+		compose_base "$@"
+	fi
+}
+
+private_dirs() {
+	python3 "$SANDBOX_DIR/private_dirs.py" "$PRIVATE_DIRS" "$(active_config_file perimeter.conf)" "$@"
+}
+
+start_sandbox() {
+	local mode="$1" has_private_dirs
+	ensure_colima
+	generate_perimeter_compose
+	resolve_host_secrets
+	has_private_dirs="$(compose_base config --format json | private_dirs render "$PRIVATE_COMPOSE")"
+	local args=(-d)
+	if [ "$mode" = rebuild ]; then
+		args+=(--force-recreate)
+	fi
+	if [ "$has_private_dirs" = yes ]; then
+		if [ "$mode" = rebuild ]; then
+			compose_base build
+		elif ! docker image inspect sandbox-agent:latest >/dev/null 2>&1; then
+			compose_base build sandbox
+		fi
+		private_dirs provision "$PRIVATE_COMPOSE" "$SANDBOX_USER_UID" "$SANDBOX_USER_GID"
+	elif [ "$mode" = rebuild ]; then
+		args+=(--build)
+	fi
+	DOCKER_CLI_HINTS=false compose_cmd up "${args[@]}"
+	if [ "$has_private_dirs" = yes ]; then
+		private_dirs check >/dev/null
+	fi
 }
 
 ensure_colima() {
@@ -336,16 +376,17 @@ exec_in_sandbox() {
 	if [ -n "${TERM_PROGRAM:-}" ]; then
 		docker_args+=(-e "TERM_PROGRAM=$TERM_PROGRAM")
 	fi
-	local workdir
+	local workdir container_id
+	container_id="$(private_dirs check)"
 	workdir="$(resolve_workdir || true)"
 	if [ -n "$workdir" ]; then
 		docker_args+=(-w "$workdir")
 	fi
 
 	if [ ${#cmd_args[@]} -gt 0 ]; then
-		exec docker exec "${docker_args[@]}" "$CONTAINER_NAME" "$target_cmd" "${cmd_args[@]}"
+		exec docker exec "${docker_args[@]}" "$container_id" "$target_cmd" "${cmd_args[@]}"
 	else
-		exec docker exec "${docker_args[@]}" "$CONTAINER_NAME" "$target_cmd"
+		exec docker exec "${docker_args[@]}" "$container_id" "$target_cmd"
 	fi
 }
 
@@ -451,23 +492,33 @@ PYEOF
 }
 
 usage() {
-	cat <<'EOF'
-Usage: sandbox <command> [options]
+	local rows=(
+		'up' 'Start Colima (if needed), gateway, and sandbox'
+		'down' 'Stop gateway and sandbox containers'
+		'rebuild' 'Rebuild images and recreate containers'
+		'private-dir <add|list|remove> [dir...]' 'Manage directories with Linux-only storage'
+		'status' 'Show engine, container, and security status'
+		'logs [service]' 'Tail container logs (gateway | sandbox)'
+		'aws <on [profile] | off | status>' 'Control AWS credential forwarding to gateway'
+		'egress <read | allowlist | status>' 'Control outbound network egress policy'
+		'forward <container_port> [host_p]' 'Forward a sandbox port to 127.0.0.1 on demand'
+		'pi [args]' "Run pi inside the sandbox (auto-matches \$PWD)"
+		'opencode [args]' "Run opencode inside the sandbox (auto-matches \$PWD)"
+		'claude [args]' "Run Claude Code inside the sandbox (auto-matches \$PWD)"
+		'shell' 'Open an interactive bash shell in the sandbox'
+	)
+	local i syntax width=0
+	for ((i = 0; i < ${#rows[@]}; i += 2)); do
+		syntax="${rows[i]}"
+		if [ "${#syntax}" -gt "$width" ]; then
+			width="${#syntax}"
+		fi
+	done
 
-Commands:
-  up                                 Start Colima (if needed), gateway, and sandbox
-  down                               Stop gateway and sandbox containers
-  rebuild                            Rebuild images and recreate containers
-  status                             Show engine, container, and security status
-  logs [service]                     Tail container logs (gateway | sandbox)
-  aws <on [profile] | off | status>  Control AWS credential forwarding to gateway
-  egress <read | allowlist | status> Control outbound network egress policy
-  forward <container_port> [host_p]  Forward a sandbox port to 127.0.0.1 on demand
-  pi [args]                          Run pi inside the sandbox (auto-matches $PWD)
-  opencode [args]                    Run opencode inside the sandbox (auto-matches $PWD)
-  claude [args]                      Run Claude Code inside the sandbox (auto-matches $PWD)
-  shell                              Open an interactive bash shell in the sandbox
-EOF
+	printf 'Usage: sandbox <command> [options]\n\nCommands:\n'
+	for ((i = 0; i < ${#rows[@]}; i += 2)); do
+		printf '  %-*s  %s\n' "$width" "${rows[i]}" "${rows[i + 1]}"
+	done
 }
 
 main() {
@@ -479,20 +530,18 @@ main() {
 	shift
 
 	case "$subcmd" in
-	up)
-		ensure_colima
-		generate_perimeter_compose
-		resolve_host_secrets
-		DOCKER_CLI_HINTS=false compose_cmd up -d
+	up | rebuild)
+		start_sandbox "$subcmd"
 		;;
 	down)
 		DOCKER_CLI_HINTS=false compose_cmd down
 		;;
-	rebuild)
-		ensure_colima
-		generate_perimeter_compose
-		resolve_host_secrets
-		DOCKER_CLI_HINTS=false compose_cmd up -d --build --force-recreate
+	private-dir)
+		case "${1:-}" in
+		add | list | remove) private_dirs "$@" ;;
+		-h | --help) printf '%s\n' 'Usage: sandbox private-dir {add <dir>...|list|remove <dir>...}' ;;
+		*) printf '%s\n' 'Usage: sandbox private-dir {add <dir>...|list|remove <dir>...}' >&2; exit 1 ;;
+		esac
 		;;
 	status)
 		# Header: Status
