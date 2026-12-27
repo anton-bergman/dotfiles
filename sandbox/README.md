@@ -60,6 +60,8 @@ Tracked defaults live in `sandbox/`. Creating the same filename in `~/.config/sa
 - `sandbox/allowlist.conf` — allowed outbound hosts/suffixes (reloads live on save).
 - `sandbox/routes.json` — declarative secret-injected hosts (auto-allowlisted; run `sandbox up` for new env vars).
 
+**Route credentials:** Before running `sandbox up` or `sandbox rebuild`, export every variable named by `env` in the active `routes.json` in your host shell. If any variable is blank or missing, startup stops before Colima or Docker and lists the missing names, not their values. Only the gateway receives the real credentials; the agent receives placeholders.
+
 **Add a new LLM provider or API-keyed MCP** — add one block to `routes.json` (no code changes):
 
 ```json

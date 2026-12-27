@@ -67,9 +67,9 @@ private_dirs() {
 
 start_sandbox() {
 	local mode="$1" has_private_dirs
+	resolve_host_secrets
 	ensure_colima
 	generate_perimeter_compose
-	resolve_host_secrets
 	has_private_dirs="$(compose_base config --format json | private_dirs render "$PRIVATE_COMPOSE")"
 	local args=(-d)
 	if [ "$mode" = rebuild ]; then
@@ -110,7 +110,7 @@ ensure_colima() {
 	fi
 }
 
-route_env_names() {
+require_route_credentials() {
 	local routes_file
 	routes_file="$(active_config_file routes.json)"
 	python3 - "$routes_file" <<'PYEOF'
@@ -119,18 +119,25 @@ import os
 import sys
 
 path = sys.argv[1]
-if not os.path.exists(path):
-    sys.exit(0)
-with open(path, encoding="utf-8") as f:
-    data = json.load(f)
-seen = set()
-if isinstance(data, dict):
-    for spec in data.values():
-        if isinstance(spec, dict):
-            env = spec.get("env", "")
-            if isinstance(env, str) and env and env not in seen:
-                seen.add(env)
-                print(env)
+try:
+    with open(path, encoding="utf-8") as f:
+        data = json.load(f)
+except (OSError, ValueError) as exc:
+    sys.exit(f"Error: cannot load sandbox routes from {path}: {exc}")
+if not isinstance(data, dict):
+    sys.exit(f"Error: sandbox routes in {path} must be a JSON object.")
+
+missing = {}
+for spec in data.values():
+    if isinstance(spec, dict):
+        env = spec.get("env", "")
+        if isinstance(env, str) and env and not os.environ.get(env):
+            missing[env] = None
+if missing:
+    sys.exit(
+        f"Error: missing sandbox route credentials: {', '.join(missing)}\n"
+        "Export the listed variables on the host and retry."
+    )
 PYEOF
 }
 
@@ -300,36 +307,7 @@ egress_cmd() {
 }
 
 resolve_host_secrets() {
-	local envs=()
-	while IFS= read -r env_name; do
-		[ -n "$env_name" ] && envs+=("$env_name")
-	done < <(route_env_names)
-
-	local needs_fnox=0
-	for env_name in "${envs[@]}"; do
-		if [ -z "${!env_name:-}" ]; then
-			needs_fnox=1
-			break
-		fi
-	done
-
-	if [ "$needs_fnox" -eq 1 ] && command -v rbw >/dev/null 2>&1 && ! rbw unlocked >/dev/null 2>&1; then
-		if [ -t 0 ]; then
-			echo "Unlocking Bitwarden (rbw) to fetch API keys..."
-			rbw unlock || true
-		fi
-	fi
-
-	for env_name in "${envs[@]}"; do
-		local val="${!env_name:-}"
-		if [ -z "$val" ] && command -v fnox >/dev/null 2>&1; then
-			val="$(fnox get "$env_name" 2>/dev/null || true)"
-		fi
-		if [ -z "$val" ]; then
-			echo "Warning: $env_name is empty (export it or check fnox/rbw)." >&2
-		fi
-		export "$env_name=$val"
-	done
+	require_route_credentials || return
 
 	if command -v gh >/dev/null 2>&1; then
 		GH_TOKEN="${GH_TOKEN:-$(gh auth token 2>/dev/null || true)}"
