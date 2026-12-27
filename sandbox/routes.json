@@ -46,5 +46,11 @@
     "env": "GOOGLE_GENAI_API_KEY",
     "replace_header": "x-goog-api-key",
     "replace_query": "key"
+  },
+  "api.deepseek.com": {
+    "env": "DEEPSEEK_API_KEY",
+    "headers": {
+      "authorization": "Bearer ${value}"
+    }
   }
 }
